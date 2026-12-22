@@ -4,7 +4,7 @@
    ========================================================================== */
 
 (function () {
-  document.addEventListener("DOMContentLoaded", function () {
+  document.addEventListener("DOMContentLoaded", async function () {
     const {
       Icons,
       Store,
@@ -16,11 +16,11 @@
       cloneTemplateDefaults,
     } = window.DevUp;
 
-    const user = Store.requireAuth();
+    const user = await Store.requireAuth();
     if (!user) return;
 
     const pageId = Utils.getQueryParam("id");
-    let page = pageId ? Store.getPageById(pageId) : null;
+    let page = pageId ? await Store.getPageById(pageId) : null;
     if (!page) {
       Utils.showToast("Página não encontrada.", "error");
       window.location.href = "dashboard.html";
@@ -84,9 +84,9 @@
         isPub ? "/p/" + page.slug : "Rascunho: /p/" + page.slug;
     }
 
-    function saveChanges(nextStatus) {
+    async function saveChanges(nextStatus) {
       try {
-        page = Store.updatePage(page.id, {
+        page = await Store.updatePage(page.id, {
           name: page.name,
           slug: page.slug,
           templateId: page.templateId,
@@ -666,25 +666,40 @@
 
         const slugInp = document.getElementById("ed-pub-slug");
         const checkEl = document.getElementById("ed-slug-check");
-        function checkEditorSlug() {
-          const res = Store.isSlugAvailable(slugInp.value, page.id);
-          if (res.available) {
-            page.slug = res.slug;
-            checkEl.innerHTML =
-              '<span style="font-size:0.76rem;color:var(--devup-success);font-weight:600">✓ Endereço disponível</span>';
-          } else {
+        let slugCheckSeq = 0;
+        async function checkEditorSlug() {
+          const seq = ++slugCheckSeq;
+          try {
+            const res = await Store.isSlugAvailable(slugInp.value, page.id);
+            if (seq !== slugCheckSeq) return;
+            if (res.available) {
+              page.slug = res.slug;
+              checkEl.innerHTML =
+                '<span style="font-size:0.76rem;color:var(--devup-success);font-weight:600">✓ Endereço disponível</span>';
+            } else {
+              checkEl.innerHTML =
+                '<span style="font-size:0.76rem;color:var(--devup-danger);font-weight:600">' +
+                Utils.escapeHtml(res.error) +
+                "</span>";
+            }
+            markDirty();
+          } catch (err) {
+            if (seq !== slugCheckSeq) return;
             checkEl.innerHTML =
               '<span style="font-size:0.76rem;color:var(--devup-danger);font-weight:600">' +
-              Utils.escapeHtml(res.error) +
+              Utils.escapeHtml(err.message || "Erro ao validar endereço.") +
               "</span>";
           }
-          markDirty();
         }
         slugInp.addEventListener("input", checkEditorSlug);
 
         document.getElementById("ed-copy-share").addEventListener("click", async function () {
-          const payload = Utils.encodeSharePayload(page);
-          const url = Utils.getBaseUrl() + "pagina.html?p=" + encodeURIComponent(payload);
+          const url =
+            page.status === "PUBLISHED"
+              ? Utils.getBaseUrl() + "pagina.html?slug=" + encodeURIComponent(page.slug)
+              : Utils.getBaseUrl() +
+                "pagina.html?p=" +
+                encodeURIComponent(Utils.encodeSharePayload(page));
           const ok = await Utils.copyToClipboard(url);
           Utils.showToast(
             ok
@@ -745,3 +760,4 @@
     renderLivePreview();
   });
 })();
+

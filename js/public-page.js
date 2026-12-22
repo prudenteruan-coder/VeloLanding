@@ -4,7 +4,7 @@
    ========================================================================== */
 
 (function () {
-  document.addEventListener("DOMContentLoaded", function () {
+  document.addEventListener("DOMContentLoaded", async function () {
     const { Store, Utils, Renderer, renderLogo } = window.DevUp;
     const root = document.getElementById("public-page-root");
 
@@ -18,10 +18,10 @@
     if (packed) {
       page = Utils.decodeSharePayload(packed);
     } else if (previewId) {
-      page = Store.getPageById(previewId);
+      page = await Store.getPageById(previewId);
       isPreview = true;
     } else if (slug) {
-      page = Store.getPublicPageBySlug(slug);
+      page = await Store.getPublicPageBySlug(slug);
       if (page) {
         Store.incrementPageViews(slug);
       }

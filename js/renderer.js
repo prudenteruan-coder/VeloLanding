@@ -649,7 +649,7 @@
     const form = container.querySelector(".js-lp-lead-form");
     if (!form) return;
 
-    form.addEventListener("submit", function (e) {
+    form.addEventListener("submit", async function (e) {
       e.preventDefault();
       const statusBox = form.querySelector(".js-lp-form-status");
       if (isPreview) {
@@ -660,7 +660,7 @@
 
       const fd = new FormData(form);
       try {
-        const res = window.DevUp.Store.submitLead(page.slug, {
+        const res = await window.DevUp.Store.submitLead(page.slug, {
           name: fd.get("name"),
           email: fd.get("email"),
           phone: fd.get("phone"),

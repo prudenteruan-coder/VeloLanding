@@ -1,47 +1,55 @@
 /* ==========================================================================
-   UpDev — Camada de Persistência no Navegador (localStorage — Zero Banco)
+   UpDev — Camada de Persistência no Supabase (Auth + PostgreSQL + RLS)
    Gerencia contas, sessões, recuperação de senha, páginas, leads e contatos
    ========================================================================== */
 
 (function () {
   window.DevUp = window.DevUp || {};
 
-  const KEYS = {
-    USERS: "devup_v1_users",
-    SESSION: "devup_v1_session",
-    PAGES: "devup_v1_pages",
-    LEADS: "devup_v1_leads",
-    RESETS: "devup_v1_resets",
-    PLATFORM_CONTACTS: "devup_v1_platform_contacts",
-    RATE_LIMIT: "devup_v1_rate_limit",
-  };
+  const RATE_LIMIT_KEY = "devup_v1_rate_limit";
 
-  function readList(key) {
-    try {
-      const raw = localStorage.getItem(key);
-      const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  }
-
-  function writeJson(key, value) {
-    try {
-      localStorage.setItem(key, JSON.stringify(value));
-      return true;
-    } catch {
+  function getClient() {
+    const sb = window.DevUp.supabase;
+    if (!sb) {
       throw new Error(
-        "Limite de armazenamento do navegador atingido. Tente reduzir o tamanho das imagens enviadas."
+        "Conexão com o banco de dados não inicializada. Recarregue a página e tente novamente."
       );
     }
+    return sb;
+  }
+
+  function translateError(err, fallback) {
+    const msg = String((err && err.message) || "");
+    const lower = msg.toLowerCase();
+    if (lower.includes("invalid login credentials")) {
+      return "E-mail ou senha incorretos.";
+    }
+    if (lower.includes("email not confirmed")) {
+      return "Confirme seu e-mail antes de entrar (verifique sua caixa de entrada ou spam).";
+    }
+    if (lower.includes("user already registered") || lower.includes("already been registered")) {
+      return "Já existe uma conta cadastrada com este e-mail.";
+    }
+    if (lower.includes("password should be at least")) {
+      return "A senha precisa ter pelo menos 8 caracteres.";
+    }
+    if (lower.includes("rate limit") || lower.includes("too many requests")) {
+      return "Muitas tentativas em pouco tempo. Aguarde alguns instantes e tente novamente.";
+    }
+    if (lower.includes("duplicate key") && lower.includes("slug")) {
+      return "Este endereço já está sendo utilizado por outra página.";
+    }
+    if (lower.includes("could not find the table") || lower.includes("does not exist")) {
+      return "As tabelas do banco ainda não foram criadas no Supabase. Execute o script supabase/schema.sql no SQL Editor.";
+    }
+    return msg || fallback || "Ocorreu um erro inesperado. Tente novamente.";
   }
 
   function checkRateLimit(bucket, maxRequests, windowMs) {
     const now = Date.now();
     let map = {};
     try {
-      map = JSON.parse(localStorage.getItem(KEYS.RATE_LIMIT) || "{}");
+      map = JSON.parse(localStorage.getItem(RATE_LIMIT_KEY) || "{}");
     } catch {
       map = {};
     }
@@ -54,17 +62,76 @@
     entries.push(now);
     map[bucket] = entries;
     try {
-      localStorage.setItem(KEYS.RATE_LIMIT, JSON.stringify(map));
+      localStorage.setItem(RATE_LIMIT_KEY, JSON.stringify(map));
     } catch {
       // ignora erro de quota no rate limit
     }
     return true;
   }
 
+  function mapPageFromDb(row, leadsCount) {
+    if (!row) return null;
+    return {
+      id: row.id,
+      userId: row.user_id,
+      templateId: row.template_id,
+      name: row.name,
+      slug: row.slug,
+      status: row.status,
+      businessInfo: row.business_info || {},
+      content: row.content || {},
+      theme: row.theme || {},
+      publishedAt: row.published_at || null,
+      viewsCount: typeof row.views_count === "number" ? row.views_count : 0,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+      leadsCount: typeof leadsCount === "number" ? leadsCount : undefined,
+    };
+  }
+
+  function mapLeadFromDb(row) {
+    if (!row) return null;
+    return {
+      id: row.id,
+      landingPageId: row.landing_page_id,
+      ownerId: row.owner_id,
+      pageName: row.page_name || "",
+      pageSlug: row.page_slug || "",
+      name: row.name,
+      email: row.email,
+      phone: row.phone || "",
+      message: row.message,
+      isRead: Boolean(row.is_read),
+      createdAt: row.created_at,
+    };
+  }
+
+  function buildUserObject(authUser, profile) {
+    const meta = (authUser && authUser.user_metadata) || {};
+    return {
+      id: authUser.id,
+      name: (profile && profile.name) || meta.name || authUser.email.split("@")[0],
+      email: (profile && profile.email) || authUser.email || "",
+      phone: (profile && profile.phone) || "",
+      companyName: (profile && profile.company_name) || meta.company_name || "",
+      createdAt: (profile && profile.created_at) || authUser.created_at || new Date().toISOString(),
+    };
+  }
+
+  async function fetchProfile(sb, authUser) {
+    if (!authUser) return null;
+    const { data } = await sb
+      .from("profiles")
+      .select("id, name, email, phone, company_name, created_at")
+      .eq("id", authUser.id)
+      .maybeSingle();
+    return buildUserObject(authUser, data);
+  }
+
   // ---------- AUTENTICAÇÃO ----------
 
   async function registerUser(input) {
-    const U = window.DevUp.Utils;
+    const sb = getClient();
     const name = String(input.name || "").trim();
     const email = String(input.email || "").trim().toLowerCase();
     const password = String(input.password || "");
@@ -74,32 +141,49 @@
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Informe um e-mail válido.");
     if (password.length < 8) throw new Error("A senha precisa ter pelo menos 8 caracteres.");
 
-    const users = readList(KEYS.USERS);
-    if (users.some(function (u) { return u.email === email; })) {
-      throw new Error("Já existe uma conta cadastrada com este e-mail.");
+    const { data, error } = await sb.auth.signUp({
+      email,
+      password,
+      options: {
+        data: {
+          name,
+          company_name: companyName,
+        },
+      },
+    });
+
+    if (error) {
+      throw new Error(translateError(error, "Não foi possível criar sua conta."));
     }
 
-    const passwordHash = await U.hashSecret(password);
-    const now = new Date().toISOString();
-    const user = {
-      id: U.generateId("usr"),
+    if (!data || !data.user) {
+      throw new Error("Não foi possível concluir o cadastro.");
+    }
+
+    // Se a confirmação por e-mail estiver ativa no Supabase, não há sessão imediata
+    if (!data.session) {
+      return {
+        user: buildUserObject(data.user, null),
+        needsEmailConfirmation: true,
+      };
+    }
+
+    await sb.from("profiles").upsert({
+      id: data.user.id,
       name,
       email,
-      passwordHash,
-      phone: "",
-      companyName,
-      createdAt: now,
-      updatedAt: now,
-    };
+      company_name: companyName,
+      updated_at: new Date().toISOString(),
+    });
 
-    users.push(user);
-    writeJson(KEYS.USERS, users);
-    createSession(user.id);
-    return sanitizeUser(user);
+    return {
+      user: await fetchProfile(sb, data.user),
+      needsEmailConfirmation: false,
+    };
   }
 
   async function loginUser(input) {
-    const U = window.DevUp.Utils;
+    const sb = getClient();
     const email = String(input.email || "").trim().toLowerCase();
     const password = String(input.password || "");
 
@@ -107,70 +191,38 @@
       throw new Error("Informe e-mail e senha para entrar.");
     }
 
-    const users = readList(KEYS.USERS);
-    const user = users.find(function (u) {
-      return u.email === email;
-    });
-    if (!user) {
-      throw new Error("E-mail ou senha incorretos.");
+    const { data, error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) {
+      throw new Error(translateError(error, "E-mail ou senha incorretos."));
     }
 
-    const hash = await U.hashSecret(password);
-    if (hash !== user.passwordHash) {
-      throw new Error("E-mail ou senha incorretos.");
-    }
-
-    createSession(user.id);
-    return sanitizeUser(user);
+    return await fetchProfile(sb, data.user);
   }
 
-  function createSession(userId) {
-    const expiresAt = new Date(Date.now() + 1000 * 60 * 60 * 24 * 7).toISOString(); // 7 dias
-    writeJson(KEYS.SESSION, {
-      userId,
-      createdAt: new Date().toISOString(),
-      expiresAt,
-    });
+  async function logoutUser() {
+    const sb = getClient();
+    await sb.auth.signOut();
   }
 
-  function logoutUser() {
-    localStorage.removeItem(KEYS.SESSION);
-  }
-
-  function getCurrentUser() {
+  async function getCurrentUser() {
     try {
-      const raw = localStorage.getItem(KEYS.SESSION);
-      if (!raw) return null;
-      const session = JSON.parse(raw);
-      if (!session || !session.userId || new Date(session.expiresAt) < new Date()) {
-        localStorage.removeItem(KEYS.SESSION);
+      const sb = getClient();
+      const { data, error } = await sb.auth.getSession();
+      if (error || !data || !data.session || !data.session.user) {
         return null;
       }
-      const users = readList(KEYS.USERS);
-      const user = users.find(function (u) {
-        return u.id === session.userId;
-      });
-      return user ? sanitizeUser(user) : null;
+      return await fetchProfile(sb, data.session.user);
     } catch {
       return null;
     }
   }
 
-  function sanitizeUser(user) {
-    return {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      phone: user.phone || "",
-      companyName: user.companyName || "",
-      createdAt: user.createdAt,
-    };
-  }
-
-  function requireAuth() {
-    const user = getCurrentUser();
+  async function requireAuth() {
+    const user = await getCurrentUser();
     if (!user) {
-      const target = encodeURIComponent(window.location.pathname.split("/").pop() + window.location.search);
+      const target = encodeURIComponent(
+        window.location.pathname.split("/").pop() + window.location.search
+      );
       window.location.href = "entrar.html?retorno=" + target;
       return null;
     }
@@ -178,8 +230,8 @@
   }
 
   async function updateProfile(input) {
-    const U = window.DevUp.Utils;
-    const current = getCurrentUser();
+    const sb = getClient();
+    const current = await getCurrentUser();
     if (!current) throw new Error("Você precisa estar logado.");
 
     const name = String(input.name || "").trim();
@@ -192,205 +244,214 @@
     if (name.length < 2) throw new Error("Informe seu nome.");
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Informe um e-mail válido.");
 
-    const users = readList(KEYS.USERS);
-    const idx = users.findIndex(function (u) {
-      return u.id === current.id;
-    });
-    if (idx === -1) throw new Error("Conta não encontrada.");
+    const authPatch = {
+      data: {
+        name,
+        company_name: companyName,
+      },
+    };
 
-    const emailConflict = users.some(function (u) {
-      return u.email === email && u.id !== current.id;
-    });
-    if (emailConflict) throw new Error("Este e-mail já está em uso por outra conta.");
+    if (email !== current.email) {
+      authPatch.email = email;
+    }
 
-    let nextHash = users[idx].passwordHash;
     if (newPassword) {
       if (newPassword.length < 8) {
         throw new Error("A nova senha precisa ter pelo menos 8 caracteres.");
       }
-      const curHash = await U.hashSecret(currentPassword);
-      if (curHash !== users[idx].passwordHash) {
-        throw new Error("A senha atual informada está incorreta.");
+      if (currentPassword) {
+        const { error: verifyErr } = await sb.auth.signInWithPassword({
+          email: current.email,
+          password: currentPassword,
+        });
+        if (verifyErr) {
+          throw new Error("A senha atual informada está incorreta.");
+        }
       }
-      nextHash = await U.hashSecret(newPassword);
+      authPatch.password = newPassword;
     }
 
-    users[idx] = Object.assign({}, users[idx], {
+    const { error: authErr } = await sb.auth.updateUser(authPatch);
+    if (authErr) {
+      throw new Error(translateError(authErr, "Não foi possível atualizar os dados de acesso."));
+    }
+
+    const { error: profErr } = await sb.from("profiles").upsert({
+      id: current.id,
       name,
       email,
       phone,
-      companyName,
-      passwordHash: nextHash,
-      updatedAt: new Date().toISOString(),
+      company_name: companyName,
+      updated_at: new Date().toISOString(),
     });
-    writeJson(KEYS.USERS, users);
-    return sanitizeUser(users[idx]);
+    if (profErr) {
+      throw new Error(translateError(profErr, "Não foi possível salvar seu perfil."));
+    }
+
+    return Object.assign({}, current, { name, email, phone, companyName });
   }
 
-  function requestPasswordReset(emailInput) {
-    const U = window.DevUp.Utils;
+  async function requestPasswordReset(emailInput) {
+    const sb = getClient();
     const email = String(emailInput || "").trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       throw new Error("Informe um e-mail válido.");
     }
-    const users = readList(KEYS.USERS);
-    const user = users.find(function (u) {
-      return u.email === email;
-    });
-    if (!user) {
-      return {
-        message: "Se o e-mail estiver cadastrado neste navegador, geramos um código de recuperação.",
-      };
+
+    const redirectTo = window.location.origin + "/recuperar-senha.html";
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo });
+    if (error) {
+      throw new Error(translateError(error, "Não foi possível enviar o e-mail de recuperação."));
     }
 
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
-    const resets = readList(KEYS.RESETS).filter(function (r) {
-      return r.userId !== user.id;
-    });
-    resets.push({
-      id: U.generateId("rst"),
-      userId: user.id,
-      email: user.email,
-      code,
-      expiresAt: new Date(Date.now() + 1000 * 60 * 30).toISOString(),
-    });
-    writeJson(KEYS.RESETS, resets);
-
     return {
-      message: "Código de recuperação gerado com validade de 30 minutos.",
-      code,
+      message:
+        "Se o e-mail estiver cadastrado, enviamos um link de recuperação para sua caixa de entrada.",
     };
   }
 
-  async function resetPasswordWithCode(emailInput, codeInput, newPassword) {
-    const U = window.DevUp.Utils;
-    const email = String(emailInput || "").trim().toLowerCase();
-    const code = String(codeInput || "").trim();
+  async function updatePasswordFromRecovery(newPassword) {
+    const sb = getClient();
     if (String(newPassword || "").length < 8) {
       throw new Error("A nova senha precisa ter pelo menos 8 caracteres.");
     }
-
-    const resets = readList(KEYS.RESETS);
-    const match = resets.find(function (r) {
-      return r.email === email && r.code === code && new Date(r.expiresAt) > new Date();
-    });
-    if (!match) {
-      throw new Error("Código inválido ou expirado. Solicite um novo código.");
+    const { error } = await sb.auth.updateUser({ password: String(newPassword) });
+    if (error) {
+      throw new Error(translateError(error, "Não foi possível redefinir a senha."));
     }
-
-    const users = readList(KEYS.USERS);
-    const idx = users.findIndex(function (u) {
-      return u.id === match.userId;
-    });
-    if (idx === -1) throw new Error("Conta não encontrada.");
-
-    users[idx].passwordHash = await U.hashSecret(newPassword);
-    users[idx].updatedAt = new Date().toISOString();
-    writeJson(KEYS.USERS, users);
-
-    writeJson(
-      KEYS.RESETS,
-      resets.filter(function (r) {
-        return r.id !== match.id;
-      })
-    );
     return true;
   }
 
   // ---------- LANDING PAGES ----------
 
-  function isSlugAvailable(slug, excludePageId) {
+  async function isSlugAvailable(slug, excludePageId) {
+    const sb = getClient();
     const U = window.DevUp.Utils;
     const cleanSlug = U.slugify(slug);
     const check = U.validateSlugFormat(cleanSlug);
     if (!check.valid) {
       return { available: false, slug: cleanSlug, error: check.error };
     }
-    const pages = readList(KEYS.PAGES);
-    const conflict = pages.some(function (p) {
-      return p.slug === cleanSlug && p.id !== excludePageId;
+
+    const { data, error } = await sb.rpc("is_slug_available", {
+      desired_slug: cleanSlug,
+      exclude_id: excludePageId || null,
     });
-    if (conflict) {
+
+    if (error) {
+      throw new Error(translateError(error, "Erro ao verificar disponibilidade do endereço."));
+    }
+
+    if (!data) {
+      const suggestedSlug = await ensureUniqueSlug(cleanSlug, excludePageId);
       return {
         available: false,
         slug: cleanSlug,
         error: "Este endereço já está sendo utilizado por outra página.",
-        suggestedSlug: ensureUniqueSlug(cleanSlug, excludePageId),
+        suggestedSlug,
       };
     }
+
     return { available: true, slug: cleanSlug };
   }
 
-  function ensureUniqueSlug(desired, excludePageId) {
+  async function ensureUniqueSlug(desired, excludePageId) {
+    const sb = getClient();
     const U = window.DevUp.Utils;
     const base = U.slugify(desired) || "minha-pagina";
-    const pages = readList(KEYS.PAGES);
     let candidate = base;
     let counter = 2;
-    while (
-      !U.validateSlugFormat(candidate).valid ||
-      pages.some(function (p) {
-        return p.slug === candidate && p.id !== excludePageId;
-      })
-    ) {
+
+    while (counter <= 50) {
+      if (U.validateSlugFormat(candidate).valid) {
+        const { data, error } = await sb.rpc("is_slug_available", {
+          desired_slug: candidate,
+          exclude_id: excludePageId || null,
+        });
+        if (!error && data === true) {
+          return candidate;
+        }
+      }
       candidate = base + "-" + counter;
       counter += 1;
     }
-    return candidate;
+
+    return base + "-" + Math.random().toString(36).slice(2, 6);
   }
 
-  function getUserPages() {
-    const user = getCurrentUser();
+  async function getUserPages() {
+    const sb = getClient();
+    const user = await getCurrentUser();
     if (!user) return [];
-    const pages = readList(KEYS.PAGES);
-    const leads = readList(KEYS.LEADS);
-    return pages
-      .filter(function (p) {
-        return p.userId === user.id;
-      })
-      .sort(function (a, b) {
-        return new Date(b.updatedAt) - new Date(a.updatedAt);
-      })
-      .map(function (p) {
-        const leadsCount = leads.filter(function (l) {
-          return l.landingPageId === p.id;
-        }).length;
-        return Object.assign({}, p, { leadsCount });
-      });
-  }
 
-  function getPageById(id) {
-    const user = getCurrentUser();
-    if (!user) return null;
-    const pages = readList(KEYS.PAGES);
-    const page = pages.find(function (p) {
-      return p.id === id && p.userId === user.id;
+    const [pagesRes, leadsRes] = await Promise.all([
+      sb
+        .from("landing_pages")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("updated_at", { ascending: false }),
+      sb.from("leads").select("landing_page_id").eq("owner_id", user.id),
+    ]);
+
+    if (pagesRes.error) {
+      throw new Error(translateError(pagesRes.error, "Erro ao carregar suas páginas."));
+    }
+
+    const counts = {};
+    (leadsRes.data || []).forEach(function (l) {
+      counts[l.landing_page_id] = (counts[l.landing_page_id] || 0) + 1;
     });
-    return page ? JSON.parse(JSON.stringify(page)) : null;
+
+    return (pagesRes.data || []).map(function (row) {
+      return mapPageFromDb(row, counts[row.id] || 0);
+    });
   }
 
-  function getPublicPageBySlug(slug) {
+  async function getPageById(id) {
+    const sb = getClient();
+    const user = await getCurrentUser();
+    if (!user || !id) return null;
+
+    const { data, error } = await sb
+      .from("landing_pages")
+      .select("*")
+      .eq("id", id)
+      .eq("user_id", user.id)
+      .maybeSingle();
+
+    if (error || !data) return null;
+    return mapPageFromDb(data);
+  }
+
+  async function getPublicPageBySlug(slug) {
+    const sb = getClient();
     const clean = window.DevUp.Utils.slugify(slug);
-    const pages = readList(KEYS.PAGES);
-    const page = pages.find(function (p) {
-      return p.slug === clean && p.status === "PUBLISHED";
-    });
-    return page ? JSON.parse(JSON.stringify(page)) : null;
+    if (!clean) return null;
+
+    const { data, error } = await sb
+      .from("landing_pages")
+      .select("*")
+      .eq("slug", clean)
+      .eq("status", "PUBLISHED")
+      .maybeSingle();
+
+    if (error || !data) return null;
+    return mapPageFromDb(data);
   }
 
-  function createPage(input) {
-    const U = window.DevUp.Utils;
-    const user = getCurrentUser();
+  async function createPage(input) {
+    const sb = getClient();
+    const user = await getCurrentUser();
     if (!user) throw new Error("Você precisa entrar na sua conta para criar páginas.");
 
     const name = String(input.name || "").trim();
     if (name.length < 2) throw new Error("Informe o nome da página.");
 
-    const slugStatus = isSlugAvailable(input.slug || name);
+    const slugStatus = await isSlugAvailable(input.slug || name);
     let finalSlug = slugStatus.slug;
     if (!slugStatus.available) {
       if (input.autoResolveSlug) {
-        finalSlug = ensureUniqueSlug(input.slug || name);
+        finalSlug = await ensureUniqueSlug(input.slug || name);
       } else {
         const err = new Error(slugStatus.error || "Endereço inválido.");
         err.suggestedSlug = slugStatus.suggestedSlug;
@@ -400,42 +461,44 @@
 
     const now = new Date().toISOString();
     const status = input.status === "PUBLISHED" ? "PUBLISHED" : "DRAFT";
-    const page = {
-      id: U.generateId("pg"),
-      userId: user.id,
-      templateId: input.templateId || "barbearia-premium",
-      name,
-      slug: finalSlug,
-      status,
-      businessInfo: JSON.parse(JSON.stringify(input.businessInfo)),
-      content: JSON.parse(JSON.stringify(input.content)),
-      theme: JSON.parse(JSON.stringify(input.theme)),
-      publishedAt: status === "PUBLISHED" ? now : null,
-      viewsCount: 0,
-      createdAt: now,
-      updatedAt: now,
-    };
 
-    const pages = readList(KEYS.PAGES);
-    pages.push(page);
-    writeJson(KEYS.PAGES, pages);
-    return page;
+    const { data, error } = await sb
+      .from("landing_pages")
+      .insert({
+        user_id: user.id,
+        template_id: input.templateId || "barbearia-premium",
+        name,
+        slug: finalSlug,
+        status,
+        business_info: input.businessInfo || {},
+        content: input.content || {},
+        theme: input.theme || {},
+        published_at: status === "PUBLISHED" ? now : null,
+        views_count: 0,
+        created_at: now,
+        updated_at: now,
+      })
+      .select()
+      .single();
+
+    if (error) {
+      throw new Error(translateError(error, "Não foi possível criar a página."));
+    }
+
+    return mapPageFromDb(data, 0);
   }
 
-  function updatePage(id, patch) {
-    const user = getCurrentUser();
+  async function updatePage(id, patch) {
+    const sb = getClient();
+    const user = await getCurrentUser();
     if (!user) throw new Error("Você precisa estar logado.");
 
-    const pages = readList(KEYS.PAGES);
-    const idx = pages.findIndex(function (p) {
-      return p.id === id && p.userId === user.id;
-    });
-    if (idx === -1) throw new Error("Página não encontrada.");
+    const current = await getPageById(id);
+    if (!current) throw new Error("Página não encontrada.");
 
-    const current = pages[idx];
     let nextSlug = current.slug;
     if (patch.slug !== undefined && patch.slug !== current.slug) {
-      const slugStatus = isSlugAvailable(patch.slug, current.id);
+      const slugStatus = await isSlugAvailable(patch.slug, current.id);
       if (!slugStatus.available) {
         throw new Error(slugStatus.error || "Este endereço não está disponível.");
       }
@@ -448,52 +511,54 @@
       publishedAt = new Date().toISOString();
     }
 
-    const updated = Object.assign({}, current, {
-      name: patch.name !== undefined ? String(patch.name).trim() : current.name,
-      slug: nextSlug,
-      templateId: patch.templateId || current.templateId,
-      status: nextStatus,
-      businessInfo: patch.businessInfo
-        ? JSON.parse(JSON.stringify(patch.businessInfo))
-        : current.businessInfo,
-      content: patch.content ? JSON.parse(JSON.stringify(patch.content)) : current.content,
-      theme: patch.theme ? JSON.parse(JSON.stringify(patch.theme)) : current.theme,
-      publishedAt,
-      updatedAt: new Date().toISOString(),
-    });
+    const { data, error } = await sb
+      .from("landing_pages")
+      .update({
+        name: patch.name !== undefined ? String(patch.name).trim() : current.name,
+        slug: nextSlug,
+        template_id: patch.templateId || current.templateId,
+        status: nextStatus,
+        business_info: patch.businessInfo !== undefined ? patch.businessInfo : current.businessInfo,
+        content: patch.content !== undefined ? patch.content : current.content,
+        theme: patch.theme !== undefined ? patch.theme : current.theme,
+        published_at: publishedAt,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", id)
+      .eq("user_id", user.id)
+      .select()
+      .single();
 
-    pages[idx] = updated;
-    writeJson(KEYS.PAGES, pages);
-    return updated;
+    if (error) {
+      throw new Error(translateError(error, "Não foi possível salvar a página."));
+    }
+
+    return mapPageFromDb(data);
   }
 
-  function deletePage(id) {
-    const user = getCurrentUser();
+  async function deletePage(id) {
+    const sb = getClient();
+    const user = await getCurrentUser();
     if (!user) throw new Error("Não autenticado.");
-    const pages = readList(KEYS.PAGES);
-    const exists = pages.some(function (p) {
-      return p.id === id && p.userId === user.id;
-    });
-    if (!exists) throw new Error("Página não encontrada.");
 
-    writeJson(
-      KEYS.PAGES,
-      pages.filter(function (p) {
-        return !(p.id === id && p.userId === user.id);
-      })
-    );
-    const leads = readList(KEYS.LEADS).filter(function (l) {
-      return l.landingPageId !== id;
-    });
-    writeJson(KEYS.LEADS, leads);
+    const { error } = await sb
+      .from("landing_pages")
+      .delete()
+      .eq("id", id)
+      .eq("user_id", user.id);
+
+    if (error) {
+      throw new Error(translateError(error, "Não foi possível excluir a página."));
+    }
+
     return true;
   }
 
-  function duplicatePage(id) {
-    const source = getPageById(id);
+  async function duplicatePage(id) {
+    const source = await getPageById(id);
     if (!source) throw new Error("Página não encontrada.");
-    const copySlug = ensureUniqueSlug(source.slug + "-copia");
-    return createPage({
+    const copySlug = await ensureUniqueSlug(source.slug + "-copia");
+    return await createPage({
       name: source.name + " (Cópia)",
       slug: copySlug,
       templateId: source.templateId,
@@ -504,33 +569,28 @@
     });
   }
 
-  function togglePageStatus(id) {
-    const page = getPageById(id);
+  async function togglePageStatus(id) {
+    const page = await getPageById(id);
     if (!page) throw new Error("Página não encontrada.");
     const nextStatus = page.status === "PUBLISHED" ? "DRAFT" : "PUBLISHED";
-    return updatePage(id, { status: nextStatus });
+    return await updatePage(id, { status: nextStatus });
   }
 
-  function incrementPageViews(slug) {
-    const clean = window.DevUp.Utils.slugify(slug);
-    const pages = readList(KEYS.PAGES);
-    const idx = pages.findIndex(function (p) {
-      return p.slug === clean && p.status === "PUBLISHED";
-    });
-    if (idx !== -1) {
-      pages[idx].viewsCount = (pages[idx].viewsCount || 0) + 1;
-      try {
-        localStorage.setItem(KEYS.PAGES, JSON.stringify(pages));
-      } catch {
-        // ignora
-      }
+  async function incrementPageViews(slug) {
+    try {
+      const sb = getClient();
+      const clean = window.DevUp.Utils.slugify(slug);
+      if (!clean) return;
+      await sb.rpc("increment_page_views", { page_slug: clean });
+    } catch {
+      // ignora erro de contador de visualizações
     }
   }
 
   // ---------- LEADS / CONTATOS RECEBIDOS ----------
 
-  function submitLead(slug, data) {
-    const U = window.DevUp.Utils;
+  async function submitLead(slug, data) {
+    const sb = getClient();
     if (data.website_hp && String(data.website_hp).trim().length > 0) {
       return { ok: true, message: "Mensagem enviada com sucesso!" }; // honeypot anti-spam
     }
@@ -548,7 +608,7 @@
     if (message.length < 5) throw new Error("Escreva uma mensagem com pelo menos 5 caracteres.");
     if (!data.consent) throw new Error("É necessário concordar com o envio dos dados para contato.");
 
-    const page = getPublicPageBySlug(slug);
+    const page = await getPublicPageBySlug(slug);
     if (!page) {
       return {
         ok: true,
@@ -556,69 +616,81 @@
       };
     }
 
-    const leads = readList(KEYS.LEADS);
-    leads.unshift({
-      id: U.generateId("ld"),
-      landingPageId: page.id,
-      pageName: page.name,
-      pageSlug: page.slug,
-      ownerId: page.userId,
+    const { error } = await sb.from("leads").insert({
+      landing_page_id: page.id,
+      owner_id: page.userId,
+      page_name: page.name,
+      page_slug: page.slug,
       name,
       email,
       phone,
       message,
-      isRead: false,
-      createdAt: new Date().toISOString(),
+      is_read: false,
     });
-    writeJson(KEYS.LEADS, leads);
+
+    if (error) {
+      throw new Error(translateError(error, "Não foi possível enviar sua mensagem."));
+    }
+
     return { ok: true, message: "Mensagem enviada com sucesso! Retornaremos em breve." };
   }
 
-  function getUserLeads() {
-    const user = getCurrentUser();
+  async function getUserLeads() {
+    const sb = getClient();
+    const user = await getCurrentUser();
     if (!user) return [];
-    const pages = getUserPages();
-    const pageIds = new Set(
-      pages.map(function (p) {
-        return p.id;
-      })
-    );
-    return readList(KEYS.LEADS)
-      .filter(function (l) {
-        return l.ownerId === user.id || pageIds.has(l.landingPageId);
-      })
-      .sort(function (a, b) {
-        return new Date(b.createdAt) - new Date(a.createdAt);
-      });
+
+    const { data, error } = await sb
+      .from("leads")
+      .select("*")
+      .eq("owner_id", user.id)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      throw new Error(translateError(error, "Erro ao carregar contatos recebidos."));
+    }
+
+    return (data || []).map(mapLeadFromDb);
   }
 
-  function markLeadRead(leadId, isRead) {
-    const user = getCurrentUser();
+  async function markLeadRead(leadId, isRead) {
+    const sb = getClient();
+    const user = await getCurrentUser();
     if (!user) return false;
-    const leads = readList(KEYS.LEADS);
-    const idx = leads.findIndex(function (l) {
-      return l.id === leadId && l.ownerId === user.id;
-    });
-    if (idx === -1) return false;
-    leads[idx].isRead = Boolean(isRead);
-    writeJson(KEYS.LEADS, leads);
+
+    const { error } = await sb
+      .from("leads")
+      .update({ is_read: Boolean(isRead) })
+      .eq("id", leadId)
+      .eq("owner_id", user.id);
+
+    if (error) {
+      throw new Error(translateError(error, "Não foi possível atualizar o contato."));
+    }
     return true;
   }
 
-  function deleteLead(leadId) {
-    const user = getCurrentUser();
+  async function deleteLead(leadId) {
+    const sb = getClient();
+    const user = await getCurrentUser();
     if (!user) return false;
-    const leads = readList(KEYS.LEADS).filter(function (l) {
-      return !(l.id === leadId && l.ownerId === user.id);
-    });
-    writeJson(KEYS.LEADS, leads);
+
+    const { error } = await sb
+      .from("leads")
+      .delete()
+      .eq("id", leadId)
+      .eq("owner_id", user.id);
+
+    if (error) {
+      throw new Error(translateError(error, "Não foi possível excluir o contato."));
+    }
     return true;
   }
 
   // ---------- CONTATO INSTITUCIONAL ----------
 
-  function submitPlatformContact(data) {
-    const U = window.DevUp.Utils;
+  async function submitPlatformContact(data) {
+    const sb = getClient();
     if (data.website_hp && String(data.website_hp).trim().length > 0) {
       return { message: "Mensagem enviada com sucesso!" };
     }
@@ -632,17 +704,20 @@
     if (subject.length < 2) throw new Error("Informe o assunto.");
     if (message.length < 10) throw new Error("Escreva uma mensagem com pelo menos 10 caracteres.");
 
-    const list = readList(KEYS.PLATFORM_CONTACTS);
-    list.unshift({
-      id: U.generateId("cnt"),
+    const { error } = await sb.from("platform_contacts").insert({
       name,
       email,
       subject,
       message,
-      createdAt: new Date().toISOString(),
     });
-    writeJson(KEYS.PLATFORM_CONTACTS, list);
-    return { message: "Mensagem registrada com sucesso! Obrigado por entrar em contato com a UpDev." };
+
+    if (error) {
+      throw new Error(translateError(error, "Não foi possível enviar sua mensagem."));
+    }
+
+    return {
+      message: "Mensagem registrada com sucesso! Obrigado por entrar em contato com a UpDev.",
+    };
   }
 
   window.DevUp.Store = {
@@ -653,7 +728,7 @@
     requireAuth,
     updateProfile,
     requestPasswordReset,
-    resetPasswordWithCode,
+    updatePasswordFromRecovery,
     isSlugAvailable,
     ensureUniqueSlug,
     getUserPages,
@@ -672,4 +747,3 @@
     submitPlatformContact,
   };
 })();
-

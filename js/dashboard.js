@@ -3,9 +3,9 @@
    ========================================================================== */
 
 (function () {
-  document.addEventListener("DOMContentLoaded", function () {
+  document.addEventListener("DOMContentLoaded", async function () {
     const { Icons, renderLogo, Store, Utils, Renderer, getTemplateById } = window.DevUp;
-    let user = Store.requireAuth();
+    let user = await Store.requireAuth();
     if (!user) return;
 
     let activeView = Utils.getQueryParam("aba") || "pages";
@@ -25,8 +25,8 @@
       if (welcome) welcome.textContent = "Olá, " + user.name.split(" ")[0] + "!";
     }
 
-    function updateUnreadBadges() {
-      const leads = Store.getUserLeads();
+    async function updateUnreadBadges() {
+      const leads = await Store.getUserLeads();
       const unread = leads.filter(function (l) {
         return !l.isRead;
       }).length;
@@ -42,9 +42,11 @@
       });
     }
 
-    function renderPagesView(mainEl) {
-      const allPages = Store.getUserPages();
-      const leads = Store.getUserLeads();
+    async function renderPagesView(mainEl) {
+      const [allPages, leads] = await Promise.all([
+        Store.getUserPages(),
+        Store.getUserLeads(),
+      ]);
       const publishedCount = allPages.filter(function (p) {
         return p.status === "PUBLISHED";
       }).length;
@@ -242,36 +244,40 @@
           const id = btn.getAttribute("data-id");
           try {
             if (action === "toggle") {
-              const updated = Store.togglePageStatus(id);
+              const updated = await Store.togglePageStatus(id);
               Utils.showToast(
                 updated.status === "PUBLISHED"
                   ? "Página publicada com sucesso!"
                   : "Página retirada do ar (agora está em rascunho).",
                 "success"
               );
-              renderView();
+              await renderView();
             } else if (action === "duplicate") {
-              Store.duplicatePage(id);
+              await Store.duplicatePage(id);
               Utils.showToast("Cópia criada em rascunho!", "success");
-              renderView();
+              await renderView();
             } else if (action === "delete") {
               if (!window.confirm("Tem certeza que deseja excluir esta página e seus contatos?")) {
                 return;
               }
-              Store.deletePage(id);
+              await Store.deletePage(id);
               Utils.showToast("Página excluída.", "success");
-              renderView();
+              await renderView();
             } else if (action === "export") {
-              const pg = Store.getPageById(id);
+              const pg = await Store.getPageById(id);
               if (pg) {
                 Renderer.exportStandaloneHTML(pg);
                 Utils.showToast("Arquivo HTML baixado com sucesso!", "success");
               }
             } else if (action === "share") {
-              const pg = Store.getPageById(id);
+              const pg = await Store.getPageById(id);
               if (pg) {
-                const payload = Utils.encodeSharePayload(pg);
-                const shareUrl = Utils.getBaseUrl() + "pagina.html?p=" + encodeURIComponent(payload);
+                const shareUrl =
+                  pg.status === "PUBLISHED"
+                    ? Utils.getBaseUrl() + "pagina.html?slug=" + encodeURIComponent(pg.slug)
+                    : Utils.getBaseUrl() +
+                      "pagina.html?p=" +
+                      encodeURIComponent(Utils.encodeSharePayload(pg));
                 const copied = await Utils.copyToClipboard(shareUrl);
                 Utils.showToast(
                   copied
@@ -288,9 +294,11 @@
       });
     }
 
-    function renderLeadsView(mainEl) {
-      const pages = Store.getUserPages();
-      const allLeads = Store.getUserLeads();
+    async function renderLeadsView(mainEl) {
+      const [pages, allLeads] = await Promise.all([
+        Store.getUserPages(),
+        Store.getUserLeads(),
+      ]);
       const filtered = allLeads.filter(function (l) {
         return leadPageFilter === "ALL" || l.landingPageId === leadPageFilter;
       });
@@ -388,21 +396,29 @@
       });
 
       mainEl.querySelectorAll("[data-lead-toggle]").forEach(function (btn) {
-        btn.addEventListener("click", function () {
-          Store.markLeadRead(
-            btn.getAttribute("data-lead-toggle"),
-            btn.getAttribute("data-read") === "true"
-          );
-          renderView();
+        btn.addEventListener("click", async function () {
+          try {
+            await Store.markLeadRead(
+              btn.getAttribute("data-lead-toggle"),
+              btn.getAttribute("data-read") === "true"
+            );
+            await renderView();
+          } catch (err) {
+            Utils.showToast(err.message || "Erro ao atualizar contato.", "error");
+          }
         });
       });
 
       mainEl.querySelectorAll("[data-lead-delete]").forEach(function (btn) {
-        btn.addEventListener("click", function () {
+        btn.addEventListener("click", async function () {
           if (!window.confirm("Deseja excluir esta mensagem?")) return;
-          Store.deleteLead(btn.getAttribute("data-lead-delete"));
-          Utils.showToast("Contato excluído.", "success");
-          renderView();
+          try {
+            await Store.deleteLead(btn.getAttribute("data-lead-delete"));
+            Utils.showToast("Contato excluído.", "success");
+            await renderView();
+          } catch (err) {
+            Utils.showToast(err.message || "Erro ao excluir contato.", "error");
+          }
         });
       });
     }
@@ -467,17 +483,24 @@
       });
     }
 
-    function renderView() {
+    async function renderView() {
       syncUserInfo();
-      updateUnreadBadges();
       setActiveNav();
       const mainEl = document.getElementById("dashboard-main");
-      if (activeView === "leads") {
-        renderLeadsView(mainEl);
-      } else if (activeView === "account") {
-        renderAccountView(mainEl);
-      } else {
-        renderPagesView(mainEl);
+      try {
+        await updateUnreadBadges();
+        if (activeView === "leads") {
+          await renderLeadsView(mainEl);
+        } else if (activeView === "account") {
+          renderAccountView(mainEl);
+        } else {
+          await renderPagesView(mainEl);
+        }
+      } catch (err) {
+        mainEl.innerHTML =
+          '<div class="alert alert-error">' +
+          Utils.escapeHtml(err.message || "Erro ao carregar dados do painel.") +
+          "</div>";
       }
     }
 
@@ -489,8 +512,8 @@
     });
 
     document.querySelectorAll("[data-logout]").forEach(function (btn) {
-      btn.addEventListener("click", function () {
-        Store.logoutUser();
+      btn.addEventListener("click", async function () {
+        await Store.logoutUser();
         window.location.href = "index.html";
       });
     });
@@ -498,3 +521,4 @@
     renderView();
   });
 })();
+

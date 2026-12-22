@@ -3,7 +3,7 @@
    ========================================================================== */
 
 (function () {
-  document.addEventListener("DOMContentLoaded", function () {
+  document.addEventListener("DOMContentLoaded", async function () {
     const {
       Icons,
       renderLogo,
@@ -17,7 +17,7 @@
       Renderer,
     } = window.DevUp;
 
-    const user = Store.requireAuth();
+    const user = await Store.requireAuth();
     if (!user) return;
 
     document.querySelectorAll("[data-logo]").forEach(function (el) {
@@ -193,7 +193,7 @@
         "</div>" +
         "</form></div>";
 
-      document.getElementById("step1-form").addEventListener("submit", function (e) {
+      document.getElementById("step1-form").addEventListener("submit", async function (e) {
         e.preventDefault();
         const fd = new FormData(e.target);
         const bName = String(fd.get("businessName") || "").trim();
@@ -235,7 +235,13 @@
           },
         };
         if (!state.pageName) state.pageName = bName;
-        if (!state.slug) state.slug = Store.ensureUniqueSlug(bName);
+        if (!state.slug) {
+          try {
+            state.slug = await Store.ensureUniqueSlug(bName);
+          } catch {
+            state.slug = Utils.slugify(bName);
+          }
+        }
 
         if (!state.templateTouched) {
           const rec = getRecommendedTemplateForSegment(state.businessInfo.segment);
@@ -625,9 +631,15 @@
       });
     }
 
-    function renderStep5(root) {
+    async function renderStep5(root) {
       if (!state.pageName) state.pageName = state.businessInfo.businessName;
-      if (!state.slug) state.slug = Store.ensureUniqueSlug(state.pageName);
+      if (!state.slug) {
+        try {
+          state.slug = await Store.ensureUniqueSlug(state.pageName);
+        } catch {
+          state.slug = Utils.slugify(state.pageName);
+        }
+      }
 
       root.innerHTML =
         '<div class="wizard-card form-stack" style="max-width:680px;margin-inline:auto">' +
@@ -660,50 +672,63 @@
       const slugInput = document.getElementById("w-slug");
       const statusEl = document.getElementById("slug-status-msg");
 
-      function checkSlugUI() {
+      let slugCheckSeq = 0;
+      async function checkSlugUI() {
+        const seq = ++slugCheckSeq;
         const clean = Utils.slugify(slugInput.value);
         state.slug = clean;
-        const res = Store.isSlugAvailable(clean);
-        if (res.available) {
-          statusEl.innerHTML =
-            '<span style="font-size:0.78rem;font-weight:600;color:var(--devup-success)">✓ Endereço disponível: /p/' +
-            Utils.escapeHtml(res.slug) +
-            "</span>";
-        } else {
-          statusEl.innerHTML =
-            '<span style="font-size:0.78rem;font-weight:600;color:var(--devup-danger)">' +
-            Utils.escapeHtml(res.error) +
-            (res.suggestedSlug
-              ? ' — Sugestão: <button type="button" id="use-suggested-slug" style="border:none;background:none;color:var(--devup-blue);font-weight:700;text-decoration:underline;padding:0">' +
-                Utils.escapeHtml(res.suggestedSlug) +
-                "</button>"
-              : "") +
-            "</span>";
-          const sugBtn = document.getElementById("use-suggested-slug");
-          if (sugBtn) {
-            sugBtn.addEventListener("click", function () {
-              slugInput.value = res.suggestedSlug;
-              checkSlugUI();
-            });
+        try {
+          const res = await Store.isSlugAvailable(clean);
+          if (seq !== slugCheckSeq) return res;
+          if (res.available) {
+            statusEl.innerHTML =
+              '<span style="font-size:0.78rem;font-weight:600;color:var(--devup-success)">✓ Endereço disponível: /p/' +
+              Utils.escapeHtml(res.slug) +
+              "</span>";
+          } else {
+            statusEl.innerHTML =
+              '<span style="font-size:0.78rem;font-weight:600;color:var(--devup-danger)">' +
+              Utils.escapeHtml(res.error) +
+              (res.suggestedSlug
+                ? ' — Sugestão: <button type="button" id="use-suggested-slug" style="border:none;background:none;color:var(--devup-blue);font-weight:700;text-decoration:underline;padding:0">' +
+                  Utils.escapeHtml(res.suggestedSlug) +
+                  "</button>"
+                : "") +
+              "</span>";
+            const sugBtn = document.getElementById("use-suggested-slug");
+            if (sugBtn) {
+              sugBtn.addEventListener("click", function () {
+                slugInput.value = res.suggestedSlug;
+                checkSlugUI();
+              });
+            }
           }
+          return res;
+        } catch (err) {
+          if (seq === slugCheckSeq) {
+            statusEl.innerHTML =
+              '<span style="font-size:0.78rem;font-weight:600;color:var(--devup-danger)">' +
+              Utils.escapeHtml(err.message || "Erro ao verificar endereço.") +
+              "</span>";
+          }
+          return { available: false, slug: clean, error: err.message || "Erro ao verificar endereço." };
         }
-        return res;
       }
 
       slugInput.addEventListener("input", checkSlugUI);
       checkSlugUI();
 
-      function finalize(status) {
+      async function finalize(status) {
         const errBox = document.getElementById("step5-err");
         errBox.innerHTML = "";
         state.pageName = document.getElementById("w-page-name").value.trim();
-        const check = checkSlugUI();
+        const check = await checkSlugUI();
         if (!check.available) {
           errBox.innerHTML = '<div class="alert alert-error">' + Utils.escapeHtml(check.error) + "</div>";
           return;
         }
         try {
-          const created = Store.createPage({
+          const created = await Store.createPage({
             name: state.pageName,
             slug: check.slug,
             templateId: state.templateId,
@@ -745,3 +770,4 @@
     renderStep();
   });
 })();
+

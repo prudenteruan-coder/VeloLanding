@@ -15,24 +15,19 @@
 
   <main class="auth-card">
     <h1>Recuperar senha</h1>
-    <p class="auth-subtitle">Informe seu e-mail cadastrado para gerar um código de redefinição.</p>
+    <p class="auth-subtitle">Informe seu e-mail cadastrado para receber o link de redefinição de senha.</p>
 
     <form id="forgot-form" class="auth-form">
       <div class="field">
         <label class="field-label" for="forgot-email">E-mail da conta</label>
         <input id="forgot-email" name="email" type="email" class="input" required placeholder="voce@exemplo.com" />
       </div>
-      <button type="submit" class="btn btn-primary btn-full">Gerar código de recuperação</button>
+      <button type="submit" class="btn btn-primary btn-full">Enviar link de recuperação</button>
     </form>
 
     <div id="auth-feedback" style="margin-top: 1rem" role="status"></div>
 
     <form id="reset-form" class="auth-form hidden" style="border-top: 1px solid var(--devup-border); padding-top: 1.15rem">
-      <input type="hidden" name="email" />
-      <div class="field">
-        <label class="field-label" for="reset-code">Código de 6 dígitos</label>
-        <input id="reset-code" name="code" type="text" class="input" required placeholder="000000" />
-      </div>
       <div class="field">
         <label class="field-label" for="reset-pass">Nova senha</label>
         <input id="reset-pass" name="newPassword" type="password" class="input" required minlength="8" placeholder="Mínimo de 8 caracteres" />
@@ -49,6 +44,8 @@
 
   <script defer src="js/icons.js"></script>
   <script defer src="js/utils.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="js/supabase-config.js"></script>
   <script defer src="js/store.js"></script>
   <script defer src="js/auth.js"></script>
 </body>

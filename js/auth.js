@@ -3,8 +3,8 @@
    ========================================================================== */
 
 (function () {
-  document.addEventListener("DOMContentLoaded", function () {
-    const { renderLogo, Store, Utils } = window.DevUp;
+  document.addEventListener("DOMContentLoaded", async function () {
+    const { renderLogo, Store, Utils, supabase } = window.DevUp;
 
     document.querySelectorAll("[data-logo]").forEach(function (el) {
       el.innerHTML = renderLogo({
@@ -26,7 +26,7 @@
     // Login
     const loginForm = document.getElementById("login-form");
     if (loginForm) {
-      if (Store.getCurrentUser()) {
+      if (await Store.getCurrentUser()) {
         window.location.href = getPostAuthUrl();
         return;
       }
@@ -51,7 +51,7 @@
     // Cadastro
     const registerForm = document.getElementById("register-form");
     if (registerForm) {
-      if (Store.getCurrentUser()) {
+      if (await Store.getCurrentUser()) {
         window.location.href = getPostAuthUrl();
         return;
       }
@@ -68,12 +68,18 @@
           return;
         }
         try {
-          await Store.registerUser({
+          const res = await Store.registerUser({
             name: fd.get("name"),
             email: fd.get("email"),
             companyName: fd.get("companyName"),
             password,
           });
+          if (res && res.needsEmailConfirmation) {
+            feedback.innerHTML =
+              '<div class="alert alert-info">Conta criada! Enviamos um link de confirmação para o seu e-mail. Confirme para entrar no painel.</div>';
+            registerForm.reset();
+            return;
+          }
           window.location.href = getPostAuthUrl();
         } catch (err) {
           feedback.innerHTML =
@@ -82,34 +88,38 @@
       });
     }
 
-    // Recuperar e redefinir senha
+    // Recuperar e redefinir senha (Supabase Auth)
     const forgotForm = document.getElementById("forgot-form");
     const resetForm = document.getElementById("reset-form");
     if (forgotForm && resetForm) {
       const feedback = document.getElementById("auth-feedback");
-      let activeEmail = "";
 
-      forgotForm.addEventListener("submit", function (e) {
+      if (supabase && supabase.auth) {
+        supabase.auth.onAuthStateChange(function (event) {
+          if (event === "PASSWORD_RECOVERY") {
+            resetForm.classList.remove("hidden");
+            forgotForm.classList.add("hidden");
+            feedback.innerHTML =
+              '<div class="alert alert-info">Link validado! Defina sua nova senha abaixo.</div>';
+          }
+        });
+      }
+
+      if (window.location.hash && window.location.hash.includes("type=recovery")) {
+        resetForm.classList.remove("hidden");
+        forgotForm.classList.add("hidden");
+      }
+
+      forgotForm.addEventListener("submit", async function (e) {
         e.preventDefault();
         feedback.innerHTML = "";
         const fd = new FormData(forgotForm);
-        activeEmail = String(fd.get("email") || "").trim().toLowerCase();
+        const activeEmail = String(fd.get("email") || "").trim().toLowerCase();
         try {
-          const res = Store.requestPasswordReset(activeEmail);
-          if (res.code) {
-            feedback.innerHTML =
-              '<div class="alert alert-info">' +
-              Utils.escapeHtml(res.message) +
-              "<br><strong>Código gerado para redefinição:</strong> <code>" +
-              Utils.escapeHtml(res.code) +
-              "</code></div>";
-            resetForm.classList.remove("hidden");
-            resetForm.querySelector('[name="email"]').value = activeEmail;
-            resetForm.querySelector('[name="code"]').value = res.code;
-          } else {
-            feedback.innerHTML =
-              '<div class="alert alert-info">' + Utils.escapeHtml(res.message) + "</div>";
-          }
+          const res = await Store.requestPasswordReset(activeEmail);
+          feedback.innerHTML =
+            '<div class="alert alert-info">' + Utils.escapeHtml(res.message) + "</div>";
+          forgotForm.reset();
         } catch (err) {
           feedback.innerHTML =
             '<div class="alert alert-error">' + Utils.escapeHtml(err.message) + "</div>";
@@ -121,11 +131,7 @@
         feedback.innerHTML = "";
         const fd = new FormData(resetForm);
         try {
-          await Store.resetPasswordWithCode(
-            fd.get("email"),
-            fd.get("code"),
-            fd.get("newPassword")
-          );
+          await Store.updatePasswordFromRecovery(fd.get("newPassword"));
           feedback.innerHTML =
             '<div class="alert alert-success">Senha redefinida com sucesso! Você já pode <a href="entrar.html" style="text-decoration:underline;font-weight:700">entrar com sua nova senha</a>.</div>';
           resetForm.classList.add("hidden");
@@ -138,3 +144,4 @@
     }
   });
 })();
+

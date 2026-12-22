@@ -3,9 +3,9 @@
    ========================================================================== */
 
 (function () {
-  document.addEventListener("DOMContentLoaded", function () {
+  document.addEventListener("DOMContentLoaded", async function () {
     const { Icons, renderLogo, TEMPLATES, Store, Renderer, Utils } = window.DevUp;
-    const user = Store.getCurrentUser();
+    const user = await Store.getCurrentUser();
 
     // Renderizar logotipos
     document.querySelectorAll("[data-logo]").forEach(function (el) {
@@ -293,12 +293,12 @@
     // Formulário de contato institucional
     const contactForm = document.getElementById("institutional-contact-form");
     const contactFeedback = document.getElementById("institutional-contact-status");
-    contactForm.addEventListener("submit", function (e) {
+    contactForm.addEventListener("submit", async function (e) {
       e.preventDefault();
       contactFeedback.innerHTML = "";
       const fd = new FormData(contactForm);
       try {
-        const res = Store.submitPlatformContact({
+        const res = await Store.submitPlatformContact({
           name: fd.get("name"),
           email: fd.get("email"),
           subject: fd.get("subject"),
