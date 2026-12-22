@@ -513,12 +513,22 @@
         const file = e.target.files[0];
         if (!file) return;
         syncStep3Inputs();
+        e.target.disabled = true;
         try {
-          state.content.heroImageUrl = await Utils.compressImageFile(file, 1080, 0.8);
-          Utils.showToast("Imagem carregada com sucesso!", "success");
+          Utils.showToast("Enviando imagem...", "info");
+          const uploaded = await Store.uploadPageImage(file, "hero");
+          state.content.heroImageUrl = uploaded.url;
+          Utils.showToast(
+            uploaded.storage === "supabase"
+              ? "Imagem enviada para a nuvem com sucesso!"
+              : "Imagem carregada com sucesso!",
+            "success"
+          );
           renderStep();
         } catch (err) {
           Utils.showToast(err.message, "error");
+        } finally {
+          e.target.disabled = false;
         }
       });
 
@@ -652,7 +662,9 @@
         Utils.escapeHtml(state.pageName) +
         '" /></div>' +
         '<div class="field"><label class="field-label" for="w-slug">Endereço público *</label>' +
-        '<div class="slug-preview-row"><span class="slug-prefix">pagina.html?slug=</span><input id="w-slug" class="input" value="' +
+        '<div class="slug-preview-row"><span class="slug-prefix">' +
+        Utils.escapeHtml(window.location.protocol === "file:" ? "pagina.html?slug=" : window.location.host + "/p/") +
+        '</span><input id="w-slug" class="input" value="' +
         Utils.escapeHtml(state.slug) +
         '" /></div>' +
         '<div id="slug-status-msg" style="margin-top:0.4rem"></div>' +

@@ -73,8 +73,13 @@
     if (!url) return null;
     const trimmed = String(url).trim();
     if (!trimmed) return null;
-    if (trimmed.startsWith("assets/") || trimmed.startsWith("./assets/")) {
-      return trimmed;
+    if (
+      trimmed.startsWith("assets/") ||
+      trimmed.startsWith("./assets/") ||
+      trimmed.startsWith("/assets/")
+    ) {
+      const cleanAsset = trimmed.replace(/^\.?\//, "");
+      return window.location.protocol === "file:" ? cleanAsset : "/" + cleanAsset;
     }
     try {
       const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : "https://" + trimmed;
@@ -92,8 +97,13 @@
     if (!url) return null;
     const trimmed = String(url).trim();
     if (!trimmed) return null;
-    if (trimmed.startsWith("assets/") || trimmed.startsWith("./assets/")) {
-      return trimmed;
+    if (
+      trimmed.startsWith("assets/") ||
+      trimmed.startsWith("./assets/") ||
+      trimmed.startsWith("/assets/")
+    ) {
+      const cleanAsset = trimmed.replace(/^\.?\//, "");
+      return window.location.protocol === "file:" ? cleanAsset : "/" + cleanAsset;
     }
     if (/^data:image\/(png|jpeg|jpg|webp);base64,[a-zA-Z0-9+/=]+$/.test(trimmed)) {
       return trimmed;
@@ -194,6 +204,69 @@
     }
     ta.remove();
     return ok;
+  }
+
+  function compressImageToBlob(file, maxWidth, quality) {
+    return new Promise(function (resolve, reject) {
+      if (!file) {
+        reject(new Error("Nenhum arquivo selecionado."));
+        return;
+      }
+      const allowed = ["image/png", "image/jpeg", "image/webp"];
+      if (!allowed.includes(file.type)) {
+        reject(new Error("Formato não suportado. Envie uma imagem PNG, JPG ou WebP."));
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        reject(new Error("A imagem deve ter no máximo 5 MB."));
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onerror = function () {
+        reject(new Error("Não foi possível ler o arquivo de imagem."));
+      };
+      reader.onload = function (ev) {
+        const img = new Image();
+        img.onerror = function () {
+          reject(new Error("Arquivo de imagem inválido."));
+        };
+        img.onload = function () {
+          const limit = maxWidth || 1200;
+          let width = img.width;
+          let height = img.height;
+          if (width > limit) {
+            height = Math.round((height * limit) / width);
+            width = limit;
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, width, height);
+          const outMime =
+            file.type === "image/png"
+              ? "image/png"
+              : file.type === "image/webp"
+                ? "image/webp"
+                : "image/jpeg";
+          const ext = outMime === "image/png" ? "png" : outMime === "image/webp" ? "webp" : "jpg";
+          canvas.toBlob(
+            function (blob) {
+              if (!blob) {
+                reject(new Error("Não foi possível processar a imagem."));
+                return;
+              }
+              resolve({ blob, contentType: outMime, extension: ext });
+            },
+            outMime,
+            quality || 0.82
+          );
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
   }
 
   function compressImageFile(file, maxWidth, quality) {
@@ -339,7 +412,26 @@
     if (window.location.protocol === "file:") {
       return window.location.href.replace(/[^/]*$/, "");
     }
-    return window.location.origin + window.location.pathname.replace(/[^/]*$/, "");
+    return window.location.origin + "/";
+  }
+
+  function getPublicPageUrl(slug) {
+    const clean = encodeURIComponent(slug || "");
+    if (window.location.protocol === "file:") {
+      return getBaseUrl() + "pagina.html?slug=" + clean;
+    }
+    return window.location.origin + "/p/" + clean;
+  }
+
+  function getPublicPageHref(page) {
+    if (!page) return "/index.html";
+    if (page.status === "PUBLISHED") {
+      if (window.location.protocol === "file:") {
+        return "pagina.html?slug=" + encodeURIComponent(page.slug);
+      }
+      return "/p/" + encodeURIComponent(page.slug);
+    }
+    return "pagina.html?preview=" + encodeURIComponent(page.id);
   }
 
   function getQueryParam(name) {
@@ -359,10 +451,13 @@
     showToast,
     copyToClipboard,
     compressImageFile,
+    compressImageToBlob,
     encodeSharePayload,
     decodeSharePayload,
     hashSecret,
     getBaseUrl,
+    getPublicPageUrl,
+    getPublicPageHref,
     getQueryParam,
   };
 })();

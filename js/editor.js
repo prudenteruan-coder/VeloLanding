@@ -74,12 +74,7 @@
       pubBtn.textContent = isPub ? "Retirar do ar" : "Publicar página";
 
       const viewLink = document.getElementById("ed-view-link");
-      viewLink.setAttribute(
-        "href",
-        isPub
-          ? "pagina.html?slug=" + encodeURIComponent(page.slug)
-          : "pagina.html?preview=" + encodeURIComponent(page.id)
-      );
+      viewLink.setAttribute("href", Utils.getPublicPageHref(page));
       document.getElementById("ed-preview-url").textContent =
         isPub ? "/p/" + page.slug : "Rascunho: /p/" + page.slug;
     }
@@ -370,13 +365,23 @@
             const file = e.target.files[0];
             if (!file) return;
             const key = inp.getAttribute("data-img-upload");
+            inp.disabled = true;
             try {
-              page.content[key] = await Utils.compressImageFile(file, 1080, 0.8);
+              Utils.showToast("Enviando imagem...", "info");
+              const uploaded = await Store.uploadPageImage(file, key);
+              page.content[key] = uploaded.url;
               markDirty();
               renderPanel();
-              Utils.showToast("Imagem aplicada!", "success");
+              Utils.showToast(
+                uploaded.storage === "supabase"
+                  ? "Imagem enviada para a nuvem com sucesso!"
+                  : "Imagem aplicada!",
+                "success"
+              );
             } catch (err) {
               Utils.showToast(err.message, "error");
+            } finally {
+              inp.disabled = false;
             }
           });
         });
@@ -638,8 +643,7 @@
           markDirty();
         });
       } else if (activeTab === "publish") {
-        const base = Utils.getBaseUrl();
-        const directUrl = base + "pagina.html?slug=" + encodeURIComponent(page.slug);
+        const directUrl = Utils.getPublicPageUrl(page.slug);
         panel.innerHTML =
           '<div class="field"><label class="field-label">Nome da página no painel</label><input id="ed-pub-name" class="input" value="' +
           Utils.escapeHtml(page.name) +
@@ -649,7 +653,7 @@
           Utils.escapeHtml(page.slug) +
           '" /></div>' +
           '<div id="ed-slug-check" style="margin-top:0.35rem"></div></div>' +
-          '<div class="alert alert-info"><strong>Link local:</strong><br><code style="word-break:break-all">' +
+          '<div class="alert alert-info"><strong>Link público:</strong><br><code style="word-break:break-all">' +
           Utils.escapeHtml(directUrl) +
           "</code></div>" +
           '<button type="button" id="ed-copy-share" class="btn btn-primary btn-full">' +
@@ -696,7 +700,7 @@
         document.getElementById("ed-copy-share").addEventListener("click", async function () {
           const url =
             page.status === "PUBLISHED"
-              ? Utils.getBaseUrl() + "pagina.html?slug=" + encodeURIComponent(page.slug)
+              ? Utils.getPublicPageUrl(page.slug)
               : Utils.getBaseUrl() +
                 "pagina.html?p=" +
                 encodeURIComponent(Utils.encodeSharePayload(page));

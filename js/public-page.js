@@ -1,16 +1,30 @@
 /* ==========================================================================
-   UpDev — Visualizador Público de Landing Pages (pagina.html)
-   Suporta ?slug=..., ?preview=ID e link compartilhável ?p=PAYLOAD
+   UpDev — Visualizador Público de Landing Pages (pagina.html, /p/:slug, /:slug)
+   Suporta /p/slug, /slug, ?slug=..., ?preview=ID e link compartilhável ?p=PAYLOAD
    ========================================================================== */
 
 (function () {
+  function extractSlugFromPath() {
+    if (window.location.protocol === "file:") return "";
+    const path = (window.location.pathname || "").replace(/\/+$/, "");
+    if (!path || path === "/" || path.endsWith(".html")) return "";
+    if (path.startsWith("/p/")) {
+      return decodeURIComponent(path.slice(3)).split("/")[0];
+    }
+    return decodeURIComponent(path.replace(/^\/+/, "")).split("/")[0];
+  }
+
+  function rootLink(file) {
+    return window.location.protocol === "file:" ? file : "/" + file;
+  }
+
   document.addEventListener("DOMContentLoaded", async function () {
     const { Store, Utils, Renderer, renderLogo } = window.DevUp;
     const root = document.getElementById("public-page-root");
 
-    const slug = Utils.getQueryParam("slug");
     const previewId = Utils.getQueryParam("preview");
     const packed = Utils.getQueryParam("p");
+    const slug = Utils.getQueryParam("slug") || (!previewId && !packed ? extractSlugFromPath() : "");
 
     let page = null;
     let isPreview = false;
@@ -38,8 +52,12 @@
         '<h1 style="font-size:1.5rem;color:var(--devup-navy)">Página não encontrada</h1>' +
         '<p style="margin-top:0.65rem;font-size:0.9rem;color:var(--devup-muted)">Esta landing page pode ter sido retirada do ar, alterada de endereço ou ainda estar em modo rascunho.</p>' +
         '<div style="margin-top:1.5rem;display:flex;justify-content:center;gap:0.65rem;flex-wrap:wrap">' +
-        '<a href="index.html" class="btn btn-primary">Ir para a UpDev</a>' +
-        '<a href="dashboard.html" class="btn btn-outline">Acessar meu painel</a>' +
+        '<a href="' +
+        rootLink("index.html") +
+        '" class="btn btn-primary">Ir para a UpDev</a>' +
+        '<a href="' +
+        rootLink("dashboard.html") +
+        '" class="btn btn-outline">Acessar meu painel</a>' +
         "</div></div></div>";
       return;
     }
@@ -52,8 +70,8 @@
         "<span>Modo de pré-visualização (" +
         (page.status === "PUBLISHED" ? "Publicada" : "Rascunho") +
         ")</span>" +
-        '<a href="editor.html?id=' +
-        encodeURIComponent(page.id) +
+        '<a href="' +
+        rootLink("editor.html?id=" + encodeURIComponent(page.id)) +
         '" class="btn btn-primary btn-sm">Voltar para o editor</a>' +
         "</div>"
       : "";

@@ -108,9 +108,7 @@
                 .map(function (page) {
                   const tpl = getTemplateById(page.templateId);
                   const isPub = page.status === "PUBLISHED";
-                  const publicHref = isPub
-                    ? "pagina.html?slug=" + encodeURIComponent(page.slug)
-                    : "pagina.html?preview=" + encodeURIComponent(page.id);
+                  const publicHref = Utils.getPublicPageHref(page);
                   return (
                     '<article class="page-card">' +
                     '<div class="page-card-banner" style="background:linear-gradient(90deg,' +
@@ -274,7 +272,7 @@
               if (pg) {
                 const shareUrl =
                   pg.status === "PUBLISHED"
-                    ? Utils.getBaseUrl() + "pagina.html?slug=" + encodeURIComponent(pg.slug)
+                    ? Utils.getPublicPageUrl(pg.slug)
                     : Utils.getBaseUrl() +
                       "pagina.html?p=" +
                       encodeURIComponent(Utils.encodeSharePayload(pg));

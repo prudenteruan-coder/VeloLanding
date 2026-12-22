@@ -687,6 +687,54 @@
     return true;
   }
 
+  // ---------- STORAGE DE IMAGENS (SUPABASE STORAGE) ----------
+
+  async function uploadPageImage(file, slot) {
+    const sb = getClient();
+    const U = window.DevUp.Utils;
+    const user = await getCurrentUser();
+    if (!user) {
+      throw new Error("Você precisa estar logado para enviar imagens.");
+    }
+
+    const processed = await U.compressImageToBlob(file, 1200, 0.82);
+    const safeSlot = String(slot || "img").replace(/[^a-z0-9_-]/gi, "").toLowerCase() || "img";
+    const filePath =
+      user.id +
+      "/" +
+      safeSlot +
+      "-" +
+      Date.now().toString(36) +
+      "-" +
+      Math.random().toString(36).slice(2, 7) +
+      "." +
+      processed.extension;
+
+    const { error } = await sb.storage.from("page-images").upload(filePath, processed.blob, {
+      contentType: processed.contentType,
+      cacheControl: "31536000",
+      upsert: false,
+    });
+
+    if (error) {
+      // Fallback seguro caso o bucket page-images ainda não tenha sido criado no Supabase
+      const lower = String(error.message || "").toLowerCase();
+      if (lower.includes("bucket not found") || lower.includes("not found")) {
+        console.warn("UpDev Storage: bucket 'page-images' não encontrado; usando fallback local.");
+        const fallbackUrl = await U.compressImageFile(file, 1080, 0.8);
+        return { url: fallbackUrl, storage: "fallback" };
+      }
+      throw new Error(translateError(error, "Não foi possível enviar a imagem."));
+    }
+
+    const { data } = sb.storage.from("page-images").getPublicUrl(filePath);
+    if (!data || !data.publicUrl) {
+      throw new Error("Imagem enviada, mas não foi possível obter a URL pública.");
+    }
+
+    return { url: data.publicUrl, storage: "supabase" };
+  }
+
   // ---------- CONTATO INSTITUCIONAL ----------
 
   async function submitPlatformContact(data) {
@@ -744,6 +792,7 @@
     getUserLeads,
     markLeadRead,
     deleteLead,
+    uploadPageImage,
     submitPlatformContact,
   };
 })();
