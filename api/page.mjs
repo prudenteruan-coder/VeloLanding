@@ -67,7 +67,10 @@ export async function GET(request) {
   const rawSlug = (url.searchParams.get("slug") || "").trim().toLowerCase();
 
   if (STATIC_PAGE_REDIRECTS.has(rawSlug)) {
-    return Response.redirect(new URL(`/${rawSlug}.html${url.search}`, url.origin), 307);
+    const cleanParams = new URLSearchParams(url.searchParams);
+    cleanParams.delete("slug");
+    const qs = cleanParams.toString();
+    return Response.redirect(new URL(`/${rawSlug}.html${qs ? "?" + qs : ""}`, url.origin), 307);
   }
 
   const slug = rawSlug.replace(/[^a-z0-9-]/g, "");
