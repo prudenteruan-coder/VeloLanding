@@ -655,6 +655,26 @@
     return new URLSearchParams(window.location.search).get(name);
   }
 
+  // Feedback tátil (onda/ripple) global ao clicar em qualquer botão .btn
+  if (typeof document !== "undefined") {
+    document.addEventListener("pointerdown", function (e) {
+      const btn = e.target && e.target.closest ? e.target.closest(".btn") : null;
+      if (!btn || btn.disabled) return;
+      const rect = btn.getBoundingClientRect();
+      const size = Math.max(rect.width, rect.height);
+      const ripple = document.createElement("span");
+      ripple.className = "btn-ripple";
+      ripple.style.width = size + "px";
+      ripple.style.height = size + "px";
+      ripple.style.left = e.clientX - rect.left - size / 2 + "px";
+      ripple.style.top = e.clientY - rect.top - size / 2 + "px";
+      btn.appendChild(ripple);
+      window.setTimeout(function () {
+        ripple.remove();
+      }, 520);
+    });
+  }
+
   window.DevUp.Utils = {
     escapeHtml,
     slugify,
