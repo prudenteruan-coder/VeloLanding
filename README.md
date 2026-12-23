@@ -1,48 +1,56 @@
-# Dev Up — Páginas que impulsionam seus planos
+# VeloLanding — Páginas que impulsionam seus planos
 
-Plataforma web completa de criação de landing pages para pequenos negócios, MEIs, prestadores de serviços e empreendedores iniciantes — desenvolvida **100% em HTML, CSS e JavaScript puros**, sem frameworks, sem banco de dados externo e sem etapa de build.
+Plataforma web de criação de landing pages para pequenos negócios, MEIs, prestadores de serviços e empreendedores iniciantes, publicada em [velolanding.com](https://velolanding.com).
 
-## Funcionalidades preservadas
+O front-end é feito em **HTML, CSS e JavaScript puros**, sem frameworks e sem etapa de build. A autenticação, o banco de dados e o armazenamento usam o **Supabase**; as assinaturas do plano Pro usam o **Stripe**; e o site é hospedado na **Vercel**, que também executa as funções serverless da pasta `api/`.
 
-- **Página inicial institucional (`index.html`)**: cabeçalho responsivo com menu mobile, Hero com simulador interativo de edição ao vivo, 8 diferenciais, seção "Como funciona" em 4 etapas, 6 modelos demonstrativos com modal de pré-visualização real, seção "Sobre nós", formulário de contato institucional e rodapé com Privacidade e Termos.
-- **Autenticação completa no navegador (`entrar.html`, `cadastro.html`, `recuperar-senha.html`)**: criação de conta, login, sessão persistente, proteção de rotas privadas, edição de perfil/senha e recuperação de senha com código temporário (hash SHA-256).
+> Nota histórica: o projeto nasceu com o nome **Dev Up**, e o repositório ainda se chama `devup`. Nomes internos legados (como o namespace `window.DevUp` e as variáveis CSS `--devup-*`) foram mantidos de propósito: eles não aparecem para o visitante, e renomeá-los seria uma mudança grande e arriscada sem benefício para o usuário final.
+
+## Funcionalidades
+
+- **Página inicial institucional (`index.html`)**: cabeçalho responsivo com menu mobile, Hero com simulador interativo de edição ao vivo, diferenciais, seção "Como funciona", modelos demonstrativos com pré-visualização real, planos (grátis e Pro), formulário de contato e rodapé com Privacidade e Termos.
+- **Autenticação (`entrar.html`, `cadastro.html`, `recuperar-senha.html`)**: criação de conta, login e recuperação de senha via Supabase Auth, com sessão persistente e proteção de rotas privadas.
 - **Dashboard do usuário (`dashboard.html`)**: visão geral com métricas, busca e filtro por status (*Publicada* / *Rascunho*), ações para editar, visualizar, publicar/retirar do ar, duplicar, excluir, copiar link compartilhável e baixar HTML pronto, além da caixa de entrada de **Contatos recebidos** e **Configurações da conta**.
-- **Criador guiado em 5 etapas (`criar.html`)**:
-  1. Informações do negócio (nome, segmento, descrição, serviço principal, público-alvo, cidade, WhatsApp, e-mail e redes sociais).
-  2. Escolha entre 6 modelos visuais profissionais (com recomendação automática por segmento).
-  3. Personalização com **sugestões automáticas de textos**, upload de imagem (com compressão automática), cores, fonte e serviços.
-  4. Pré-visualização real nos modos **Desktop**, **Tablet** e **Celular**.
-  5. Publicação com validação de slug e sugestão automática em caso de duplicidade.
-- **Editor visual dividido (`editor.html`)**: painel esquerdo organizado em abas (*Textos, Serviços, Imagens, Cores, Seções, Contato, Publicação*), reordenação e ocultação de seções, pré-visualização ao vivo à direita, indicador de alterações não salvas, confirmação antes de sair e exportação da landing page em arquivo `.html` autônomo.
-- **Página pública (`pagina.html`)**: abre por `?slug=nome-do-negocio`, modo prévia (`?preview=ID`) ou **link compartilhável universal** (`?p=...`) que funciona em qualquer dispositivo sem precisar de banco de dados, com botão de WhatsApp e formulário de captação com proteção anti-spam e LGPD.
+- **Criador guiado em 5 etapas (`criar.html`)**: informações do negócio, escolha entre 6 modelos visuais (com recomendação por segmento), personalização com sugestões automáticas de textos, upload de imagem, cores e fonte, pré-visualização em desktop/tablet/celular e publicação com validação de slug.
+- **Editor visual dividido (`editor.html`)**: painel de edição em abas, reordenação e ocultação de seções, pré-visualização ao vivo, indicador de alterações não salvas e exportação da landing page em arquivo `.html` autônomo.
+- **Página pública (`pagina.html` e rotas `/<slug>`)**: a página publicada do cliente, com botão de WhatsApp e formulário de captação de contatos com proteção anti-spam e LGPD. As rotas amigáveis são resolvidas pela função `api/page.mjs` (ver `vercel.json`).
+- **Plano Pro (Stripe)**: checkout de assinatura em BRL ou USD com detecção automática de moeda, portal do cliente para gerenciar/cancelar e webhook que sincroniza o status da assinatura no Supabase.
 
 ## Estrutura do projeto
 
 ```text
-DevUp/
+devup/
 ├── index.html             # Página inicial institucional
 ├── entrar.html            # Login
 ├── cadastro.html          # Cadastro
-├── recuperar-senha.html   # Recuperação e redefinição de senha
+├── recuperar-senha.html    # Recuperação e redefinição de senha
 ├── dashboard.html         # Painel do usuário (páginas, contatos e conta)
 ├── criar.html             # Criador guiado em 5 etapas
 ├── editor.html            # Editor visual dividido
 ├── pagina.html            # Visualizador público de landing pages
 ├── privacidade.html       # Política de Privacidade (LGPD)
 ├── termos.html            # Termos de Uso
-├── assets/templates/      # Ilustrações SVG dos 6 modelos
+├── vercel.json            # Rewrites das rotas públicas /<slug>
+├── api/                   # Funções serverless (Vercel)
+│   ├── page.mjs           # Serve a página pública pelo slug
+│   ├── checkout.mjs       # Cria a sessão de checkout do Stripe
+│   ├── portal.mjs         # Portal do cliente Stripe
+│   └── webhook.mjs        # Webhook do Stripe -> Supabase
+├── supabase/              # Schema, grants, storage, billing e e-mails de auth
+├── assets/                # Logo, favicon e ilustrações dos modelos
 ├── css/
 │   ├── base.css           # Identidade visual, paleta e componentes base
 │   ├── home.css           # Estilos da página inicial
 │   ├── app.css            # Estilos de auth, dashboard, wizard e editor
-│   └── renderer.css       # Estilos das 6 variantes de landing page
+│   └── renderer.css       # Estilos das variantes de landing page
 └── js/
-    ├── icons.js           # Ícones SVG inline e logotipo tipográfico Dev Up
-    ├── utils.js           # Validações, XSS, slug, WhatsApp, imagens, link compartilhável
-    ├── templates.js       # 6 modelos profissionais e segmentos
+    ├── icons.js           # Ícones SVG inline e logotipo
+    ├── utils.js           # Validações, XSS, slug, WhatsApp, imagens
+    ├── templates.js       # Modelos profissionais e segmentos
     ├── suggestions.js     # Sugestões automáticas de conteúdo
-    ├── store.js           # Persistência organizada em localStorage
-    ├── renderer.js        # Renderizador real e exportador de HTML autônomo
+    ├── supabase-config.js # Cliente Supabase (chave publishable, pública)
+    ├── store.js           # Camada de dados sobre o Supabase
+    ├── renderer.js        # Renderizador e exportador de HTML autônomo
     ├── home.js            # Lógica da página inicial
     ├── auth.js            # Lógica de autenticação
     ├── dashboard.js       # Lógica do painel do usuário
@@ -51,7 +59,21 @@ DevUp/
     └── public-page.js     # Lógica da página pública
 ```
 
-## Como executar ou publicar gratuitamente
+## Variáveis de ambiente (Vercel)
 
-- **Localmente**: basta abrir o arquivo `index.html` no navegador (ou usar a extensão *Live Server* no VS Code).
-- **Vercel / GitHub Pages / Netlify (100% gratuito)**: basta importar o repositório diretamente — por ser HTML, CSS e JavaScript puro, não precisa de banco de dados, variáveis de ambiente nem comando de build.
+As funções da pasta `api/` leem segredos **somente** de variáveis de ambiente configuradas na Vercel — nenhum segredo fica no código:
+
+| Variável | Uso |
+| --- | --- |
+| `STRIPE_SECRET_KEY` | Chave secreta da API do Stripe |
+| `STRIPE_WEBHOOK_SECRET` | Assinatura de verificação do webhook do Stripe |
+| `STRIPE_PRICE_ID_BRL` | Preço da assinatura Pro em reais |
+| `STRIPE_PRICE_ID_USD` | Preço da assinatura Pro em dólares |
+| `SUPABASE_SERVICE_ROLE_KEY` | Chave de serviço do Supabase (apenas no servidor) |
+
+A chave do Supabase presente em `js/supabase-config.js` é a **publishable key**, pública por design e protegida pelas políticas de Row Level Security (RLS).
+
+## Como executar e publicar
+
+- **Localmente**: sirva a pasta com qualquer servidor estático (por exemplo, a extensão *Live Server* no VS Code). As páginas estáticas funcionam assim; as rotas `/<slug>` e as funções de `api/` só rodam no ambiente da Vercel (ou com `vercel dev`).
+- **Publicação**: o deploy é feito pela Vercel a partir deste repositório. Mudanças na branch `main` vão para produção, então alterações devem passar por branch + pull request antes do merge.
