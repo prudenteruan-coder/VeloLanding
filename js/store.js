@@ -8,6 +8,40 @@
 
   const RATE_LIMIT_KEY = "devup_v1_rate_limit";
 
+  // Regras dos planos: grátis publica até 1 página (rascunhos livres) e
+  // exibe o selo VeloLanding; Pro publica sem limite e sem selo.
+  const FREE_PUBLISHED_LIMIT = 1;
+
+  function isProUser(user) {
+    return Boolean(user) && user.plan === "PRO";
+  }
+
+  function withBadgeFlag(content, user) {
+    const next = Object.assign({}, content || {});
+    next.hideBadge = isProUser(user);
+    return next;
+  }
+
+  async function assertCanPublish(sb, user, excludePageId) {
+    if (isProUser(user)) return;
+    let query = sb
+      .from("landing_pages")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id)
+      .eq("status", "PUBLISHED");
+    if (excludePageId) query = query.neq("id", excludePageId);
+    const { count, error } = await query;
+    if (error) {
+      throw new Error(translateError(error, "Não foi possível verificar seu plano."));
+    }
+    if ((count || 0) >= FREE_PUBLISHED_LIMIT) {
+      throw new Error(
+        "No plano grátis você pode ter 1 página publicada. " +
+          "Retire a página atual do ar ou assine o VeloLanding Pro para publicar páginas ilimitadas e remover o selo do rodapé."
+      );
+    }
+  }
+
   function getClient() {
     const sb = window.DevUp.supabase;
     if (!sb) {
@@ -471,6 +505,9 @@
 
     const now = new Date().toISOString();
     const status = input.status === "PUBLISHED" ? "PUBLISHED" : "DRAFT";
+    if (status === "PUBLISHED") {
+      await assertCanPublish(sb, user, null);
+    }
 
     const { data, error } = await sb
       .from("landing_pages")
@@ -481,7 +518,7 @@
         slug: finalSlug,
         status,
         business_info: input.businessInfo || {},
-        content: input.content || {},
+        content: withBadgeFlag(input.content, user),
         theme: input.theme || {},
         published_at: status === "PUBLISHED" ? now : null,
         views_count: 0,
@@ -516,6 +553,9 @@
     }
 
     const nextStatus = patch.status || current.status;
+    if (nextStatus === "PUBLISHED" && current.status !== "PUBLISHED") {
+      await assertCanPublish(sb, user, current.id);
+    }
     let publishedAt = current.publishedAt;
     if (nextStatus === "PUBLISHED" && !publishedAt) {
       publishedAt = new Date().toISOString();
@@ -529,7 +569,10 @@
         template_id: patch.templateId || current.templateId,
         status: nextStatus,
         business_info: patch.businessInfo !== undefined ? patch.businessInfo : current.businessInfo,
-        content: patch.content !== undefined ? patch.content : current.content,
+        content: withBadgeFlag(
+          patch.content !== undefined ? patch.content : current.content,
+          user
+        ),
         theme: patch.theme !== undefined ? patch.theme : current.theme,
         published_at: publishedAt,
         updated_at: new Date().toISOString(),
