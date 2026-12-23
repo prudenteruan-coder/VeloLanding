@@ -139,7 +139,7 @@ select:focus-visible {
   }
 }
 
-/* Brand Logo (D + U tipográfico) */
+/* Brand Logo (VeloLanding) */
 .devup-logo {
   display: inline-flex;
   align-items: center;
@@ -150,14 +150,24 @@ select:focus-visible {
 .devup-logo-mark {
   width: 38px;
   height: 38px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #06143b 0%, #087cff 58%, #00d9e8 100%);
-  box-shadow: 0 6px 16px rgba(8, 124, 255, 0.28);
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 4px 12px rgba(6, 20, 59, 0.12);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 5px;
+  padding: 2px;
+  overflow: hidden;
   flex-shrink: 0;
+}
+
+.devup-logo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  border-radius: 8px;
 }
 
 .devup-logo--sm .devup-logo-mark {
@@ -200,6 +210,10 @@ select:focus-visible {
 
 .devup-logo-d {
   color: var(--devup-blue);
+}
+
+.devup-logo--light .devup-logo-d {
+  color: #38bdf8;
 }
 
 .devup-logo-u {
@@ -609,3 +623,4 @@ select:focus-visible {
   color: #334155;
   line-height: 1.7;
 }
+

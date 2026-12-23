@@ -99,6 +99,10 @@
     const o = opts || {};
     const variant = o.variant === "light" ? "devup-logo--light" : "";
     const size = o.size ? "devup-logo--" + o.size : "";
+    const iconSrc =
+      window.location.protocol === "file:"
+        ? "assets/velolanding-icon.png"
+        : "/assets/velolanding-icon.png";
     const slogan = o.showSlogan
       ? '<span class="devup-logo-slogan">Páginas que impulsionam seus planos</span>'
       : "";
@@ -108,8 +112,13 @@
       " " +
       size +
       '">' +
+      '<span class="devup-logo-mark" aria-hidden="true">' +
+      '<img src="' +
+      iconSrc +
+      '" alt="" class="devup-logo-img" />' +
+      "</span>" +
       '<span class="devup-logo-text-wrap">' +
-      '<span class="devup-logo-word">VeloLanding</span>' +
+      '<span class="devup-logo-word"><span class="devup-logo-d">Velo</span>Landing</span>' +
       slogan +
       "</span>" +
       "</span>"
