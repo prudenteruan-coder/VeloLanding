@@ -31,14 +31,18 @@ async function updateProfilePlan(filterQuery, patch) {
     return;
   }
 
+  const headers = {
+    apikey: serviceKey,
+    "Content-Type": "application/json",
+    Prefer: "return=minimal",
+  };
+  if (serviceKey.startsWith("eyJ")) {
+    headers.Authorization = `Bearer ${serviceKey}`;
+  }
+
   const res = await fetch(`${SUPABASE_URL}/rest/v1/profiles?${filterQuery}`, {
     method: "PATCH",
-    headers: {
-      apikey: serviceKey,
-      Authorization: `Bearer ${serviceKey}`,
-      "Content-Type": "application/json",
-      Prefer: "return=minimal",
-    },
+    headers,
     body: JSON.stringify(
       Object.assign({}, patch, {
         plan_updated_at: new Date().toISOString(),
