@@ -317,6 +317,40 @@
     // Ano no rodapé
     const yearEl = document.getElementById("footer-year");
     if (yearEl) yearEl.textContent = String(new Date().getFullYear());
+
+    // Preço dinâmico e redirecionamento direto para o Stripe nos botões Pro
+    const userCurrency = Utils.detectUserCurrency();
+    const proAmountEl = document.getElementById("pro-pricing-amount");
+    const proNoteEl = document.getElementById("pro-pricing-note");
+    if (userCurrency === "usd") {
+      if (proAmountEl) proAmountEl.innerHTML = "US$ 15<span>/mês</span>";
+      if (proNoteEl) proNoteEl.textContent = "Pagamento seguro via Stripe. Cancele quando quiser.";
+    }
+
+    document.querySelectorAll("[data-pro-checkout]").forEach(function (btn) {
+      btn.addEventListener("click", async function () {
+        const originalText = btn.textContent;
+        if (!user) {
+          window.location.href = "cadastro.html?plano=pro";
+          return;
+        }
+        if (user.plan === "PRO") {
+          Utils.showToast("Você já tem o plano VeloLanding Pro ativo!", "success");
+          window.location.href = "dashboard.html?aba=account";
+          return;
+        }
+        btn.disabled = true;
+        btn.textContent = "Abrindo pagamento seguro...";
+        try {
+          const checkoutUrl = await Store.startCheckout(userCurrency);
+          window.location.href = checkoutUrl;
+        } catch (err) {
+          Utils.showToast(err.message || "Erro ao iniciar pagamento.", "error");
+          btn.disabled = false;
+          btn.textContent = originalText;
+        }
+      });
+    });
   });
 })();
 

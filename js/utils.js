@@ -434,6 +434,47 @@
     return "pagina.html?preview=" + encodeURIComponent(page.id);
   }
 
+  function detectUserCurrency() {
+    try {
+      const tz = (Intl.DateTimeFormat().resolvedOptions().timeZone || "").toLowerCase();
+      const brZones = [
+        "america/sao_paulo",
+        "america/fortaleza",
+        "america/recife",
+        "america/bahia",
+        "america/belem",
+        "america/manaus",
+        "america/cuiaba",
+        "america/campo_grande",
+        "america/porto_velho",
+        "america/boa_vista",
+        "america/rio_branco",
+        "america/maceio",
+        "america/araguaina",
+        "america/santarem",
+        "america/noronha",
+        "america/eirunepe",
+      ];
+      if (tz.startsWith("brazil/") || brZones.includes(tz)) {
+        return "brl";
+      }
+      const langs =
+        navigator.languages && navigator.languages.length
+          ? navigator.languages
+          : [navigator.language || ""];
+      if (
+        langs.some(function (l) {
+          return String(l).toLowerCase().startsWith("pt-br");
+        })
+      ) {
+        return "brl";
+      }
+    } catch {
+      return "brl";
+    }
+    return "usd";
+  }
+
   function getQueryParam(name) {
     return new URLSearchParams(window.location.search).get(name);
   }
@@ -458,6 +499,7 @@
     getBaseUrl,
     getPublicPageUrl,
     getPublicPageHref,
+    detectUserCurrency,
     getQueryParam,
   };
 })();

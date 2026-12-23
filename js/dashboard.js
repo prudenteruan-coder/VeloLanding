@@ -421,54 +421,134 @@
       });
     }
 
-    function detectUserCurrency() {
-      try {
-        const tz = (Intl.DateTimeFormat().resolvedOptions().timeZone || "").toLowerCase();
-        const brZones = [
-          "america/sao_paulo",
-          "america/fortaleza",
-          "america/recife",
-          "america/bahia",
-          "america/belem",
-          "america/manaus",
-          "america/cuiaba",
-          "america/campo_grande",
-          "america/porto_velho",
-          "america/boa_vista",
-          "america/rio_branco",
-          "america/maceio",
-          "america/araguaina",
-          "america/santarem",
-          "america/noronha",
-          "america/eirenepe",
-        ];
-        if (tz.startsWith("brazil/") || brZones.includes(tz)) {
-          return "brl";
-        }
-        const langs = navigator.languages && navigator.languages.length
-          ? navigator.languages
-          : [navigator.language || ""];
-        if (langs.some(function (l) { return String(l).toLowerCase().startsWith("pt-br"); })) {
-          return "brl";
-        }
-      } catch {
-        // fallback para BRL
-        return "brl";
+    function showProWelcomeCelebration(userName) {
+      if (document.getElementById("pro-welcome-overlay")) return;
+      const firstName = String(userName || "").trim().split(" ")[0] || "empreendedor";
+
+      const overlay = document.createElement("div");
+      overlay.id = "pro-welcome-overlay";
+      overlay.className = "pro-welcome-overlay";
+      overlay.setAttribute("role", "dialog");
+      overlay.setAttribute("aria-modal", "true");
+      overlay.innerHTML =
+        '<canvas id="pro-confetti-canvas" class="pro-confetti-canvas" aria-hidden="true"></canvas>' +
+        '<div class="pro-welcome-card">' +
+        '<div class="pro-welcome-badge" aria-hidden="true">🚀</div>' +
+        '<span class="pro-welcome-kicker">✦ Plano Pro Liberado</span>' +
+        "<h2>Bem-vindo ao VeloLanding Pro, " +
+        Utils.escapeHtml(firstName) +
+        "! 🎉</h2>" +
+        "<p>Muito obrigado por confiar na <strong>VeloLanding</strong>! Seu pagamento foi confirmado e agora você tem liberdade total para criar e publicar sem limites.</p>" +
+        '<ul class="pro-welcome-perks">' +
+        "<li>✅ Páginas publicadas ilimitadas</li>" +
+        "<li>✅ Visual limpo sem selo VeloLanding no rodapé</li>" +
+        "<li>✅ Links profissionais com preview no WhatsApp</li>" +
+        "</ul>" +
+        '<div class="pro-welcome-actions">' +
+        '<a href="criar.html" class="btn btn-primary btn-lg btn-full">Começar a criar páginas ilimitadas →</a>' +
+        '<button type="button" id="pro-welcome-close" class="btn btn-outline btn-full">Continuar no painel</button>' +
+        "</div>" +
+        "</div>";
+
+      document.body.appendChild(overlay);
+
+      // Animação de confetes em Canvas (sem dependências externas)
+      const canvas = document.getElementById("pro-confetti-canvas");
+      const ctx = canvas.getContext("2d");
+      let animId = null;
+
+      function resizeCanvas() {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
       }
-      return "usd";
+      resizeCanvas();
+      window.addEventListener("resize", resizeCanvas);
+
+      const colors = ["#087CFF", "#00D9E8", "#F59E0B", "#F97316", "#10B981", "#A855F7", "#FFFFFF"];
+      const pieces = [];
+      for (let i = 0; i < 130; i += 1) {
+        pieces.push({
+          x: Math.random() * canvas.width,
+          y: -20 - Math.random() * canvas.height * 0.65,
+          w: 7 + Math.random() * 7,
+          h: 4 + Math.random() * 5,
+          color: colors[i % colors.length],
+          vx: (Math.random() - 0.5) * 4.5,
+          vy: 2.2 + Math.random() * 4.2,
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 0.18,
+          wobble: Math.random() * Math.PI * 2,
+        });
+      }
+
+      const startTime = Date.now();
+      function tick() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const elapsed = Date.now() - startTime;
+        const fade = elapsed > 5500 ? Math.max(0, 1 - (elapsed - 5500) / 1500) : 1;
+
+        pieces.forEach(function (p) {
+          p.wobble += 0.08;
+          p.x += p.vx + Math.sin(p.wobble) * 1.1;
+          p.y += p.vy;
+          p.rot += p.vrot;
+          if (p.y > canvas.height + 20 && elapsed < 4200) {
+            p.y = -15;
+            p.x = Math.random() * canvas.width;
+          }
+          ctx.save();
+          ctx.globalAlpha = fade;
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        });
+
+        if (elapsed < 7200) {
+          animId = window.requestAnimationFrame(tick);
+        } else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+      animId = window.requestAnimationFrame(tick);
+
+      function closeModal() {
+        if (animId) window.cancelAnimationFrame(animId);
+        window.removeEventListener("resize", resizeCanvas);
+        overlay.remove();
+      }
+
+      document.getElementById("pro-welcome-close").addEventListener("click", closeModal);
+      overlay.addEventListener("click", function (e) {
+        if (e.target === overlay) closeModal();
+      });
+
+      // Limpa ?pagamento=sucesso da URL para não repetir ao recarregar
+      try {
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete("pagamento");
+        window.history.replaceState({}, "", cleanUrl.pathname + cleanUrl.search);
+      } catch {
+        // ignora
+      }
     }
 
     function renderAccountView(mainEl) {
       const isPro = user.plan === "PRO";
-      const currency = detectUserCurrency();
+      const currency = Utils.detectUserCurrency();
       const priceLabel = currency === "brl" ? "R$ 49,99 · Pix ou Cartão" : "US$ 15/mês";
       const pagamentoParam = Utils.getQueryParam("pagamento");
       const paymentBanner =
         pagamentoParam === "sucesso"
-          ? '<div class="alert alert-success" style="margin-bottom:1rem">Pagamento confirmado! Seu plano Pro está sendo ativado.</div>'
+          ? '<div class="alert alert-success" style="margin-bottom:1rem">Pagamento confirmado! Bem-vindo ao VeloLanding Pro 🎉</div>'
           : pagamentoParam === "cancelado"
             ? '<div class="alert alert-info" style="margin-bottom:1rem">Checkout cancelado. Você continua no plano atual.</div>'
             : "";
+
+      if (pagamentoParam === "sucesso") {
+        showProWelcomeCelebration(user.name);
+      }
 
       mainEl.innerHTML =
         '<div class="page-header">' +

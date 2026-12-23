@@ -16,18 +16,43 @@
 
     const modelo = Utils.getQueryParam("modelo");
     const retorno = Utils.getQueryParam("retorno");
+    const plano = Utils.getQueryParam("plano");
 
-    function getPostAuthUrl() {
-      if (modelo) return "criar.html?modelo=" + encodeURIComponent(modelo);
-      if (retorno && /^[a-zA-Z0-9._/?=&%-]+$/.test(retorno)) return retorno;
-      return "dashboard.html";
+    async function redirectAfterAuth() {
+      if (plano === "pro") {
+        try {
+          const url = await Store.startCheckout(Utils.detectUserCurrency());
+          window.location.href = url;
+          return;
+        } catch (err) {
+          Utils.showToast(err.message || "Abrindo sua conta...", "info");
+          window.location.href = "dashboard.html?aba=account";
+          return;
+        }
+      }
+      if (modelo) {
+        window.location.href = "criar.html?modelo=" + encodeURIComponent(modelo);
+        return;
+      }
+      if (retorno && /^[a-zA-Z0-9._/?=&%-]+$/.test(retorno)) {
+        window.location.href = retorno;
+        return;
+      }
+      window.location.href = "dashboard.html";
+    }
+
+    // Preserva ?plano=pro nos links entre entrar.html e cadastro.html
+    if (plano === "pro") {
+      document.querySelectorAll('a[href="entrar.html"], a[href="cadastro.html"]').forEach(function (a) {
+        a.setAttribute("href", a.getAttribute("href") + "?plano=pro");
+      });
     }
 
     // Login
     const loginForm = document.getElementById("login-form");
     if (loginForm) {
       if (await Store.getCurrentUser()) {
-        window.location.href = getPostAuthUrl();
+        await redirectAfterAuth();
         return;
       }
       const feedback = document.getElementById("auth-feedback");
@@ -40,7 +65,7 @@
             email: fd.get("email"),
             password: fd.get("password"),
           });
-          window.location.href = getPostAuthUrl();
+          await redirectAfterAuth();
         } catch (err) {
           feedback.innerHTML =
             '<div class="alert alert-error">' + Utils.escapeHtml(err.message) + "</div>";
@@ -52,7 +77,7 @@
     const registerForm = document.getElementById("register-form");
     if (registerForm) {
       if (await Store.getCurrentUser()) {
-        window.location.href = getPostAuthUrl();
+        await redirectAfterAuth();
         return;
       }
       const feedback = document.getElementById("auth-feedback");
@@ -76,11 +101,11 @@
           });
           if (res && res.needsEmailConfirmation) {
             feedback.innerHTML =
-              '<div class="alert alert-info">Conta criada! Enviamos um link de confirmação para o seu e-mail. Confirme para entrar no painel.</div>';
+              '<div class="alert alert-info">Conta criada! Enviamos um link de confirmação para o seu e-mail. Confirme e faça login para concluir sua assinatura Pro.</div>';
             registerForm.reset();
             return;
           }
-          window.location.href = getPostAuthUrl();
+          await redirectAfterAuth();
         } catch (err) {
           feedback.innerHTML =
             '<div class="alert alert-error">' + Utils.escapeHtml(err.message) + "</div>";
