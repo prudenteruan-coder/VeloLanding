@@ -639,16 +639,21 @@
       if (portalBtn) {
         portalBtn.addEventListener("click", async function () {
           if (billingFb) billingFb.innerHTML = "";
+          const originalText = portalBtn.textContent;
           portalBtn.disabled = true;
+          portalBtn.textContent = "Abrindo portal...";
           try {
             const url = await Store.openBillingPortal();
             window.location.href = url;
           } catch (err) {
+            const msg = err.message || "Erro ao abrir portal de assinatura.";
+            Utils.showToast(msg, "error");
             if (billingFb) {
               billingFb.innerHTML =
-                '<div class="alert alert-error">' + Utils.escapeHtml(err.message) + "</div>";
+                '<div class="alert alert-error">' + Utils.escapeHtml(msg) + "</div>";
             }
             portalBtn.disabled = false;
+            portalBtn.textContent = originalText;
           }
         });
       }
