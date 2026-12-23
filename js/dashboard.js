@@ -496,7 +496,10 @@
           ? '<button type="button" id="btn-billing-portal" class="btn btn-outline">Gerenciar assinatura</button>'
           : '<button type="button" id="btn-upgrade-pro" class="btn btn-primary">Assinar Pro (' +
             priceLabel +
-            ")</button>") +
+            ")</button>" +
+            (currency === "brl"
+              ? '<button type="button" id="btn-upgrade-pix" class="btn btn-outline">Pagar com Pix (30 dias)</button>'
+              : "")) +
         "</div></div>" +
         '<div id="billing-feedback"></div>' +
         "</div>" +
@@ -530,11 +533,11 @@
         "</form>";
 
       const billingFb = document.getElementById("billing-feedback");
-      async function handleCheckout(currency, btn) {
+      async function handleCheckout(currency, btn, paymentMethod) {
         if (billingFb) billingFb.innerHTML = "";
         btn.disabled = true;
         try {
-          const url = await Store.startCheckout(currency);
+          const url = await Store.startCheckout(currency, paymentMethod);
           window.location.href = url;
         } catch (err) {
           if (billingFb) {
@@ -548,7 +551,13 @@
       const upPro = document.getElementById("btn-upgrade-pro");
       if (upPro) {
         upPro.addEventListener("click", function () {
-          handleCheckout(currency, upPro);
+          handleCheckout(currency, upPro, "card");
+        });
+      }
+      const upPix = document.getElementById("btn-upgrade-pix");
+      if (upPix) {
+        upPix.addEventListener("click", function () {
+          handleCheckout("brl", upPix, "pix");
         });
       }
       const portalBtn = document.getElementById("btn-billing-portal");

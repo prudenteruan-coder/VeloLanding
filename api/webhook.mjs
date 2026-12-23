@@ -70,10 +70,17 @@ export async function POST(request) {
     const event = JSON.parse(rawBody);
     const obj = (event && event.data && event.data.object) || {};
 
-    if (event.type === "checkout.session.completed") {
+    if (
+      event.type === "checkout.session.completed" ||
+      event.type === "checkout.session.async_payment_succeeded"
+    ) {
       const userId =
         obj.client_reference_id || (obj.metadata && obj.metadata.user_id) || "";
-      if (userId) {
+      const isPaid =
+        event.type === "checkout.session.async_payment_succeeded" ||
+        obj.payment_status === "paid" ||
+        obj.payment_status === "no_payment_required";
+      if (userId && isPaid) {
         await updateProfilePlan(`id=eq.${encodeURIComponent(userId)}`, {
           plan: "PRO",
           plan_status: "active",
