@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /$
+Allow: /privacidade.html
+Allow: /termos.html
+Disallow: /dashboard.html
+Disallow: /editor.html
+Disallow: /criar.html
+Disallow: /entrar.html
+Disallow: /cadastro.html
+Disallow: /recuperar-senha.html
+Disallow: /pagina.html
+Disallow: /api/
+
+Sitemap: https://velolanding.com/sitemap.xml
