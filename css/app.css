@@ -170,9 +170,9 @@
 }
 
 .nav-item.is-active {
-  background: linear-gradient(135deg, rgba(8, 124, 255, 0.95), rgba(0, 196, 214, 0.88));
+  background: var(--devup-blue);
   color: #ffffff;
-  box-shadow: 0 6px 16px rgba(8, 124, 255, 0.25);
+  box-shadow: 0 2px 8px rgba(29, 78, 216, 0.28);
 }
 
 .nav-pill-count {
@@ -406,8 +406,8 @@
 .empty-state-icon {
   width: 60px;
   height: 60px;
-  border-radius: 18px;
-  background: linear-gradient(135deg, rgba(8, 124, 255, 0.14), rgba(0, 217, 232, 0.2));
+  border-radius: 14px;
+  background: #eff6ff;
   color: var(--devup-blue);
   margin: 0 auto 1rem;
   display: flex;
@@ -1000,7 +1000,7 @@
   padding: 2.25rem 2rem 2rem;
   text-align: center;
   box-shadow: 0 28px 64px rgba(6, 20, 59, 0.42);
-  border: 1px solid rgba(8, 124, 255, 0.16);
+  border: 1px solid var(--devup-border);
   animation: proCardPop 0.55s cubic-bezier(0.22, 1.28, 0.36, 1) forwards;
 }
 
@@ -1009,12 +1009,12 @@
   height: 78px;
   margin: 0 auto 1.1rem;
   border-radius: 50%;
-  background: linear-gradient(135deg, #087cff 0%, #00d9e8 50%, #f59e0b 100%);
+  background: linear-gradient(135deg, var(--devup-blue) 0%, var(--velo-accent) 100%);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 2.2rem;
-  box-shadow: 0 12px 30px rgba(8, 124, 255, 0.35);
+  box-shadow: 0 12px 28px rgba(29, 78, 216, 0.26);
   animation: proBadgeFloat 2.4s ease-in-out infinite;
 }
 
@@ -1024,8 +1024,8 @@
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: #087cff;
-  background: rgba(8, 124, 255, 0.1);
+  color: var(--devup-blue);
+  background: #eff6ff;
   padding: 0.3rem 0.75rem;
   border-radius: 999px;
   margin-bottom: 0.75rem;

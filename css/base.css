@@ -1,39 +1,41 @@
 /* ==========================================================================
-   Dev Up — Base Design System (CSS Puro)
-   Paleta oficial:
-   - Azul-marinho: #06143B
-   - Azul vibrante: #087CFF
-   - Ciano: #00D9E8
-   - Branco: #FFFFFF
-   - Cinza-claro: #F4F7FB
-   - Preto azulado: #07151D
+   VeloLanding — Base Design System (CSS Puro)
+   Paleta coesa derivada da marca:
+   - Ink / Navy profundo: #0B1324
+   - Azul Royal primário: #1D4ED8 (hover #1E40AF)
+   - Azul suave (destaque em fundo escuro): #60A5FA
+   - Laranja Coral (CTA da logo): #EA580C (hover #C2410C)
+   - Superfície neutra: #F7F8FA / Borda hairline: #E4E7EC
    ========================================================================== */
 
 :root {
-  --devup-navy: #06143b;
-  --devup-navy-mid: #0a2058;
-  --devup-blue: #087cff;
-  --devup-blue-hover: #0667d6;
-  --devup-cyan: #00d9e8;
-  --devup-cyan-deep: #00c4d6;
+  --devup-navy: #0b1324;
+  --devup-navy-mid: #142038;
+  --devup-blue: #1d4ed8;
+  --devup-blue-hover: #1e40af;
+  --devup-cyan: #60a5fa;
+  --devup-cyan-deep: #2563eb;
+  --velo-accent: #ea580c;
+  --velo-accent-hover: #c2410c;
+  --velo-accent-soft: #fff7ed;
   --devup-white: #ffffff;
-  --devup-surface: #f4f7fb;
-  --devup-ink: #07151d;
-  --devup-muted: #526377;
-  --devup-border: #e2e8f0;
-  --devup-success: #059669;
+  --devup-surface: #f7f8fa;
+  --devup-ink: #0f172a;
+  --devup-muted: #475569;
+  --devup-border: #e4e7ec;
+  --devup-success: #047857;
   --devup-success-bg: #ecfdf5;
   --devup-danger: #dc2626;
   --devup-danger-bg: #fef2f2;
-  --devup-warning: #d97706;
+  --devup-warning: #b45309;
   --devup-warning-bg: #fffbeb;
   --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 24px;
-  --shadow-sm: 0 1px 3px rgba(6, 20, 59, 0.06);
-  --shadow-md: 0 8px 24px rgba(6, 20, 59, 0.09);
-  --shadow-lg: 0 18px 44px rgba(6, 20, 59, 0.16);
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --shadow-sm: 0 1px 2px rgba(11, 19, 36, 0.05);
+  --shadow-md: 0 8px 24px rgba(11, 19, 36, 0.07);
+  --shadow-lg: 0 20px 44px rgba(11, 19, 36, 0.12);
   --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-display: "Poppins", "Inter", system-ui, -apple-system, sans-serif;
 }
@@ -290,26 +292,28 @@ select:focus-visible {
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, #087cff 0%, #00c4d6 100%);
+  background: var(--devup-blue);
   color: #ffffff;
-  box-shadow: 0 8px 20px rgba(8, 124, 255, 0.25);
+  box-shadow: 0 1px 2px rgba(11, 19, 36, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
 
 .btn-primary:hover:not(:disabled) {
-  opacity: 0.95;
+  background: var(--devup-blue-hover);
   transform: translateY(-1px);
+  box-shadow: 0 6px 16px rgba(29, 78, 216, 0.22);
 }
 
 .btn-cta-hero {
-  background: linear-gradient(135deg, #087cff 0%, #00d9e8 100%);
-  color: #06143b;
+  background: #ffffff;
+  color: var(--devup-navy);
   font-weight: 700;
-  box-shadow: 0 10px 26px rgba(8, 124, 255, 0.35);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
 }
 
 .btn-cta-hero:hover:not(:disabled) {
-  filter: brightness(1.06);
+  background: #f1f5f9;
   transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.24);
 }
 
 .btn-navy {
