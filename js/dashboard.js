@@ -461,7 +461,7 @@
     function renderAccountView(mainEl) {
       const isPro = user.plan === "PRO";
       const currency = detectUserCurrency();
-      const priceLabel = currency === "brl" ? "R$ 49,99/mês" : "US$ 15/mês";
+      const priceLabel = currency === "brl" ? "R$ 49,99 · Pix ou Cartão" : "US$ 15/mês";
       const pagamentoParam = Utils.getQueryParam("pagamento");
       const paymentBanner =
         pagamentoParam === "sucesso"
@@ -494,12 +494,9 @@
         '<div style="display:flex;gap:0.65rem;flex-wrap:wrap">' +
         (isPro
           ? '<button type="button" id="btn-billing-portal" class="btn btn-outline">Gerenciar assinatura</button>'
-          : '<button type="button" id="btn-upgrade-pro" class="btn btn-primary">Assinar Pro (' +
-            priceLabel +
-            ")</button>" +
-            (currency === "brl"
-              ? '<button type="button" id="btn-upgrade-pix" class="btn btn-outline">Pagar com Pix (30 dias)</button>'
-              : "")) +
+          : '<button type="button" id="btn-upgrade-pro" class="btn btn-primary">' +
+            (currency === "brl" ? "Virar Pro (" + priceLabel + ")" : "Assinar Pro (" + priceLabel + ")") +
+            "</button>") +
         "</div></div>" +
         '<div id="billing-feedback"></div>' +
         "</div>" +
@@ -533,11 +530,11 @@
         "</form>";
 
       const billingFb = document.getElementById("billing-feedback");
-      async function handleCheckout(currency, btn, paymentMethod) {
+      async function handleCheckout(currency, btn) {
         if (billingFb) billingFb.innerHTML = "";
         btn.disabled = true;
         try {
-          const url = await Store.startCheckout(currency, paymentMethod);
+          const url = await Store.startCheckout(currency);
           window.location.href = url;
         } catch (err) {
           if (billingFb) {
@@ -551,13 +548,7 @@
       const upPro = document.getElementById("btn-upgrade-pro");
       if (upPro) {
         upPro.addEventListener("click", function () {
-          handleCheckout(currency, upPro, "card");
-        });
-      }
-      const upPix = document.getElementById("btn-upgrade-pix");
-      if (upPix) {
-        upPix.addEventListener("click", function () {
-          handleCheckout("brl", upPix, "pix");
+          handleCheckout(currency, upPro);
         });
       }
       const portalBtn = document.getElementById("btn-billing-portal");

@@ -790,7 +790,7 @@
 
   // ---------- ASSINATURA / PAGAMENTOS (STRIPE) ----------
 
-  async function startCheckout(currency, paymentMethod) {
+  async function startCheckout(currency) {
     const sb = getClient();
     const { data, error } = await sb.auth.getSession();
     const token = data && data.session && data.session.access_token;
@@ -806,7 +806,6 @@
       },
       body: JSON.stringify({
         currency: currency === "usd" ? "usd" : "brl",
-        paymentMethod: paymentMethod === "pix" ? "pix" : "card",
       }),
     });
 

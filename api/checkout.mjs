@@ -38,35 +38,31 @@ export async function POST(request) {
     }
 
     const currency = String(body.currency || "brl").toLowerCase() === "usd" ? "usd" : "brl";
-    const paymentMethod =
-      currency === "brl" && String(body.paymentMethod || "").toLowerCase() === "pix"
-        ? "pix"
-        : "card";
-
     const origin = new URL(request.url).origin;
     let params;
 
-    if (paymentMethod === "pix") {
-      params = new URLSearchParams({
-        mode: "payment",
-        "allowed_payment_method_types[]": "pix",
-        "line_items[0][price_data][currency]": "brl",
-        "line_items[0][price_data][unit_amount]": "4999",
-        "line_items[0][price_data][product_data][name]": "VeloLanding Pro — 30 dias (Pix)",
-        "line_items[0][price_data][product_data][description]":
-          "Acesso completo ao VeloLanding Pro por 30 dias (páginas ilimitadas e sem selo no rodapé).",
-        "line_items[0][quantity]": "1",
-        success_url: `${origin}/dashboard.html?aba=account&pagamento=sucesso`,
-        cancel_url: `${origin}/dashboard.html?aba=account&pagamento=cancelado`,
-        client_reference_id: user.id,
-        customer_email: user.email || "",
-        "metadata[user_id]": user.id,
-        "metadata[billing_type]": "pix_30d",
-      });
+    if (currency === "brl") {
+      params = new URLSearchParams();
+      params.append("mode", "payment");
+      params.append("allowed_payment_method_types[]", "card");
+      params.append("allowed_payment_method_types[]", "pix");
+      params.append("line_items[0][price_data][currency]", "brl");
+      params.append("line_items[0][price_data][unit_amount]", "4999");
+      params.append("line_items[0][price_data][product_data][name]", "VeloLanding Pro — 30 dias");
+      params.append(
+        "line_items[0][price_data][product_data][description]",
+        "Páginas ilimitadas e remoção da marca VeloLanding no rodapé por 30 dias."
+      );
+      params.append("line_items[0][quantity]", "1");
+      params.append("success_url", `${origin}/dashboard.html?aba=account&pagamento=sucesso`);
+      params.append("cancel_url", `${origin}/dashboard.html?aba=account&pagamento=cancelado`);
+      params.append("client_reference_id", user.id);
+      params.append("customer_email", user.email || "");
+      params.append("metadata[user_id]", user.id);
+      params.append("metadata[billing_type]", "brl_30d");
+      params.append("allow_promotion_codes", "true");
     } else {
-      const priceId =
-        currency === "usd" ? process.env.STRIPE_PRICE_ID_USD : process.env.STRIPE_PRICE_ID_BRL;
-
+      const priceId = process.env.STRIPE_PRICE_ID_USD;
       if (!priceId) {
         return Response.json({ error: "Preço do plano Pro não configurado." }, { status: 500 });
       }
