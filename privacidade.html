@@ -29,28 +29,33 @@
 
       <h2>1. Dados armazenados</h2>
       <p>
-        Nesta versão 100% estática em HTML, CSS e JavaScript, os dados da sua conta, landing pages
-        criadas e mensagens de contato ficam salvos localmente no navegador do usuário
-        (<code>localStorage</code>), sem envio automático para bancos de dados externos.
+        Armazenamos com segurança apenas os dados necessários para o funcionamento da plataforma:
+        informações cadastrais da sua conta, conteúdo e imagens das suas landing pages, além das
+        mensagens de contato (leads) enviadas pelos visitantes. A infraestrutura utiliza
+        <strong>Supabase</strong> (autenticação, banco PostgreSQL com isolamento por linha — RLS — e
+        armazenamento de imagens), <strong>Vercel</strong> (hospedagem) e <strong>Resend</strong>
+        (e-mails transacionais de confirmação e recuperação de senha).
       </p>
 
-      <h2>2. Finalidade e controle</h2>
+      <h2>2. Pagamentos e segurança</h2>
+      <p>
+        Os pagamentos do plano <strong>VeloLanding Pro</strong> (Pix e cartão de crédito) são
+        processados diretamente pela <strong>Stripe</strong>. A VeloLanding não armazena números de
+        cartão de crédito em seus servidores.
+      </p>
+
+      <h2>3. Finalidade e controle</h2>
       <p>
         As informações comerciais, textos, cores e imagens adicionadas têm como finalidade exclusiva
-        a geração e pré-visualização da sua landing page. Você pode editar, retirar do ar, exportar
-        em HTML ou excluir seus dados a qualquer momento pelo painel.
+        a criação, publicação e gerenciamento da sua landing page. Você pode editar, retirar do ar,
+        exportar em HTML ou excluir suas páginas e contatos a qualquer momento pelo painel.
       </p>
 
-      <h2>3. Proteção e boas práticas</h2>
+      <h2>4. Direitos do titular e contato (LGPD)</h2>
       <p>
-        Aplicamos sanitização contra injeção de scripts (XSS), validação de formulários, proteção
-        anti-spam (honeypot e limite de envio) e hash criptográfico SHA-256 para senhas.
-      </p>
-
-      <h2>4. Direitos do titular</h2>
-      <p>
-        Você mantém controle total sobre os seus dados cadastrais, podendo atualizá-los nas
-        configurações da conta ou limpar os dados do navegador sempre que desejar.
+        Você mantém controle total sobre seus dados cadastrais e pode solicitar esclarecimentos,
+        atualização ou exclusão definitiva da conta pelo e-mail
+        <a href="mailto:contato@velolanding.com" style="color: var(--devup-blue); font-weight: 600">contato@velolanding.com</a>.
       </p>
     </article>
   </main>
