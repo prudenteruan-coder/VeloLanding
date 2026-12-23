@@ -837,7 +837,10 @@
       return {};
     });
     if (!res.ok || !payload.url) {
-      throw new Error(payload.error || "Não foi possível abrir o portal de assinatura.");
+      throw new Error(
+        payload.error ||
+          "Não foi possível abrir o portal de assinatura (HTTP " + res.status + ")."
+      );
     }
     return payload.url;
   }
