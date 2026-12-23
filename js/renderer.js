@@ -655,8 +655,16 @@
       e.preventDefault();
       const statusBox = form.querySelector(".js-lp-form-status");
       if (isPreview) {
-        statusBox.innerHTML =
-          '<div class="alert alert-info">Modo de pré-visualização: quando publicada, esta mensagem será salva automaticamente na aba <strong>Contatos</strong> do seu painel VeloLanding.</div>';
+        if (page && page.status === "PUBLISHED" && page.slug) {
+          const pubHref = window.DevUp.Utils.getPublicPageHref(page);
+          statusBox.innerHTML =
+            '<div class="alert alert-info">Você está na prévia do editor. Para testar o envio real de contatos, abra sua página pública: <a href="' +
+            window.DevUp.Utils.escapeHtml(pubHref) +
+            '" target="_blank" rel="noopener" style="text-decoration:underline;font-weight:700">Abrir página pública</a>.</div>';
+        } else {
+          statusBox.innerHTML =
+            '<div class="alert alert-info">Modo de pré-visualização (rascunho): publique a página e acesse o link público para salvar contatos na aba <strong>Contatos</strong> do seu painel VeloLanding.</div>';
+        }
         return;
       }
 

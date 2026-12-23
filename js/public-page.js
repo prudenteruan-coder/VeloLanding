@@ -33,7 +33,7 @@
       page = Utils.decodeSharePayload(packed);
     } else if (previewId) {
       page = await Store.getPageById(previewId);
-      isPreview = true;
+      isPreview = !page || page.status !== "PUBLISHED";
     } else if (slug) {
       page = await Store.getPublicPageBySlug(slug);
       if (page) {
