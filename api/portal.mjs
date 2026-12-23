@@ -37,12 +37,28 @@ export async function POST(request) {
       }
     );
     const custData = await custRes.json();
-    const customer = custData && Array.isArray(custData.data) ? custData.data[0] : null;
+    let customer = custData && Array.isArray(custData.data) ? custData.data[0] : null;
     if (!customer || !customer.id) {
-      return Response.json(
-        { error: "Nenhuma assinatura ativa encontrada para esta conta." },
-        { status: 404 }
-      );
+      const createCustRes = await fetch("https://api.stripe.com/v1/customers", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${secretKey}`,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: new URLSearchParams({
+          email: user.email,
+          "metadata[user_id]": user.id,
+        }).toString(),
+      });
+      const created = await createCustRes.json();
+      if (!createCustRes.ok || !created.id) {
+        console.error("Stripe create customer error:", created);
+        return Response.json(
+          { error: "Não foi possível abrir o portal de faturamento." },
+          { status: 400 }
+        );
+      }
+      customer = created;
     }
 
     const origin = new URL(request.url).origin;

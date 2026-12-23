@@ -44,6 +44,7 @@ export async function POST(request) {
     if (currency === "brl") {
       params = new URLSearchParams();
       params.append("mode", "payment");
+      params.append("customer_creation", "always");
       params.append("allowed_payment_method_types[]", "card");
       params.append("allowed_payment_method_types[]", "pix");
       params.append("line_items[0][price_data][currency]", "brl");
