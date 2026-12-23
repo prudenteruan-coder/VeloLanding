@@ -455,8 +455,8 @@
         '<div style="display:flex;gap:0.65rem;flex-wrap:wrap">' +
         (isPro
           ? '<button type="button" id="btn-billing-portal" class="btn btn-outline">Gerenciar assinatura</button>'
-          : '<button type="button" id="btn-upgrade-brl" class="btn btn-primary">Assinar Pro (R$ 29/mês)</button>' +
-            '<button type="button" id="btn-upgrade-usd" class="btn btn-outline">Subscribe ($9/mo)</button>') +
+          : '<button type="button" id="btn-upgrade-brl" class="btn btn-primary">Assinar Pro (R$ 49,99/mês)</button>' +
+            '<button type="button" id="btn-upgrade-usd" class="btn btn-outline">Subscribe ($15/mo)</button>') +
         "</div></div>" +
         '<div id="billing-feedback"></div>' +
         "</div>" +
