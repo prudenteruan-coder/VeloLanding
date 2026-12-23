@@ -423,7 +423,11 @@
 
     function showProWelcomeCelebration(userName) {
       if (document.getElementById("pro-welcome-overlay")) return;
-      const firstName = String(userName || "").trim().split(" ")[0] || "empreendedor";
+      const firstName = String(userName || "").trim().split(" ")[0] || "";
+      const greeting = Utils.getWelcomeGreeting(userName);
+      const headingText = firstName
+        ? greeting + " ao VeloLanding Pro, " + firstName + "! 🎉"
+        : greeting + " ao VeloLanding Pro! 🎉";
 
       const overlay = document.createElement("div");
       overlay.id = "pro-welcome-overlay";
@@ -435,9 +439,9 @@
         '<div class="pro-welcome-card">' +
         '<div class="pro-welcome-badge" aria-hidden="true">🚀</div>' +
         '<span class="pro-welcome-kicker">✦ Plano Pro Liberado</span>' +
-        "<h2>Bem-vindo ao VeloLanding Pro, " +
-        Utils.escapeHtml(firstName) +
-        "! 🎉</h2>" +
+        "<h2>" +
+        Utils.escapeHtml(headingText) +
+        "</h2>" +
         "<p>Muito obrigado por confiar na <strong>VeloLanding</strong>! Seu pagamento foi confirmado e agora você tem liberdade total para criar e publicar sem limites.</p>" +
         '<ul class="pro-welcome-perks">' +
         "<li>✅ Páginas publicadas ilimitadas</li>" +
