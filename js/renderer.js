@@ -638,7 +638,9 @@
       ". " +
       U.escapeHtml(content.footerText || "Todos os direitos reservados.") +
       "</p>" +
-      '<p style="opacity:0.75">Criado com <strong>VeloLanding</strong></p>' +
+      (content.hideBadge
+        ? ""
+        : '<p style="opacity:0.75">Criado com <strong>VeloLanding</strong></p>') +
       "</div></footer>" +
       "</div>"
     );

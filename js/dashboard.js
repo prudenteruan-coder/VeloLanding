@@ -489,7 +489,7 @@
         '<p style="font-size:0.86rem;color:var(--devup-muted);margin-top:0.25rem">' +
         (isPro
           ? "Você tem páginas ilimitadas e remoção da marca no rodapé."
-          : "Libere páginas ilimitadas e remova o selo VeloLanding do rodapé das suas páginas.") +
+          : "No grátis você publica 1 página com o selo VeloLanding no rodapé. O Pro libera páginas ilimitadas e remove o selo.") +
         "</p></div>" +
         '<div style="display:flex;gap:0.65rem;flex-wrap:wrap">' +
         (isPro
