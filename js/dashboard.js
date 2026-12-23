@@ -422,9 +422,43 @@
     }
 
     function renderAccountView(mainEl) {
+      const isPro = user.plan === "PRO";
+      const pagamentoParam = Utils.getQueryParam("pagamento");
+      const paymentBanner =
+        pagamentoParam === "sucesso"
+          ? '<div class="alert alert-success" style="margin-bottom:1rem">Pagamento confirmado! Seu plano Pro está sendo ativado.</div>'
+          : pagamentoParam === "cancelado"
+            ? '<div class="alert alert-info" style="margin-bottom:1rem">Checkout cancelado. Você continua no plano atual.</div>'
+            : "";
+
       mainEl.innerHTML =
         '<div class="page-header">' +
-        "<div><h1>Configurações da conta</h1><p>Atualize seus dados pessoais, nome do negócio ou altere sua senha de acesso.</p></div>" +
+        "<div><h1>Configurações da conta</h1><p>Gerencie seu plano, dados pessoais, nome do negócio ou altere sua senha de acesso.</p></div>" +
+        "</div>" +
+        paymentBanner +
+        '<div class="settings-card form-stack" style="margin-bottom:1.25rem">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap">' +
+        "<div>" +
+        '<span class="badge ' +
+        (isPro ? "badge-published" : "badge-draft") +
+        '">' +
+        (isPro ? "Plano Pro Ativo" : "Plano Grátis") +
+        "</span>" +
+        '<h2 style="font-size:1.1rem;color:var(--devup-navy);margin-top:0.5rem">' +
+        (isPro ? "VeloLanding Pro" : "Faça upgrade para o VeloLanding Pro") +
+        "</h2>" +
+        '<p style="font-size:0.86rem;color:var(--devup-muted);margin-top:0.25rem">' +
+        (isPro
+          ? "Você tem páginas ilimitadas e remoção da marca no rodapé."
+          : "Libere páginas ilimitadas e remova o selo VeloLanding do rodapé das suas páginas.") +
+        "</p></div>" +
+        '<div style="display:flex;gap:0.65rem;flex-wrap:wrap">' +
+        (isPro
+          ? '<button type="button" id="btn-billing-portal" class="btn btn-outline">Gerenciar assinatura</button>'
+          : '<button type="button" id="btn-upgrade-brl" class="btn btn-primary">Assinar Pro (R$ 29/mês)</button>' +
+            '<button type="button" id="btn-upgrade-usd" class="btn btn-outline">Subscribe ($9/mo)</button>') +
+        "</div></div>" +
+        '<div id="billing-feedback"></div>' +
         "</div>" +
         '<form id="account-form" class="settings-card form-stack">' +
         '<div class="form-grid-2">' +
@@ -454,6 +488,52 @@
         Icons.save("icon-sm") +
         " Salvar alterações</button></div>" +
         "</form>";
+
+      const billingFb = document.getElementById("billing-feedback");
+      async function handleCheckout(currency, btn) {
+        if (billingFb) billingFb.innerHTML = "";
+        btn.disabled = true;
+        try {
+          const url = await Store.startCheckout(currency);
+          window.location.href = url;
+        } catch (err) {
+          if (billingFb) {
+            billingFb.innerHTML =
+              '<div class="alert alert-error">' + Utils.escapeHtml(err.message) + "</div>";
+          }
+          btn.disabled = false;
+        }
+      }
+
+      const upBrl = document.getElementById("btn-upgrade-brl");
+      if (upBrl) {
+        upBrl.addEventListener("click", function () {
+          handleCheckout("brl", upBrl);
+        });
+      }
+      const upUsd = document.getElementById("btn-upgrade-usd");
+      if (upUsd) {
+        upUsd.addEventListener("click", function () {
+          handleCheckout("usd", upUsd);
+        });
+      }
+      const portalBtn = document.getElementById("btn-billing-portal");
+      if (portalBtn) {
+        portalBtn.addEventListener("click", async function () {
+          if (billingFb) billingFb.innerHTML = "";
+          portalBtn.disabled = true;
+          try {
+            const url = await Store.openBillingPortal();
+            window.location.href = url;
+          } catch (err) {
+            if (billingFb) {
+              billingFb.innerHTML =
+                '<div class="alert alert-error">' + Utils.escapeHtml(err.message) + "</div>";
+            }
+            portalBtn.disabled = false;
+          }
+        });
+      }
 
       document.getElementById("account-form").addEventListener("submit", async function (e) {
         e.preventDefault();

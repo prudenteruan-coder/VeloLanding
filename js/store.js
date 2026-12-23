@@ -114,17 +114,27 @@
       email: (profile && profile.email) || authUser.email || "",
       phone: (profile && profile.phone) || "",
       companyName: (profile && profile.company_name) || meta.company_name || "",
+      plan: (profile && profile.plan) || "FREE",
+      planStatus: (profile && profile.plan_status) || "active",
       createdAt: (profile && profile.created_at) || authUser.created_at || new Date().toISOString(),
     };
   }
 
   async function fetchProfile(sb, authUser) {
     if (!authUser) return null;
-    const { data } = await sb
+    const { data, error } = await sb
       .from("profiles")
-      .select("id, name, email, phone, company_name, created_at")
+      .select("id, name, email, phone, company_name, plan, plan_status, created_at")
       .eq("id", authUser.id)
       .maybeSingle();
+    if (error) {
+      const fallback = await sb
+        .from("profiles")
+        .select("id, name, email, phone, company_name, created_at")
+        .eq("id", authUser.id)
+        .maybeSingle();
+      return buildUserObject(authUser, fallback.data);
+    }
     return buildUserObject(authUser, data);
   }
 
@@ -735,6 +745,58 @@
     return { url: data.publicUrl, storage: "supabase" };
   }
 
+  // ---------- ASSINATURA / PAGAMENTOS (STRIPE) ----------
+
+  async function startCheckout(currency) {
+    const sb = getClient();
+    const { data, error } = await sb.auth.getSession();
+    const token = data && data.session && data.session.access_token;
+    if (error || !token) {
+      throw new Error("Você precisa estar logado para assinar o plano Pro.");
+    }
+
+    const res = await fetch("/api/checkout", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + token,
+      },
+      body: JSON.stringify({ currency: currency === "usd" ? "usd" : "brl" }),
+    });
+
+    const payload = await res.json().catch(function () {
+      return {};
+    });
+    if (!res.ok || !payload.url) {
+      throw new Error(payload.error || "Não foi possível iniciar o pagamento.");
+    }
+    return payload.url;
+  }
+
+  async function openBillingPortal() {
+    const sb = getClient();
+    const { data, error } = await sb.auth.getSession();
+    const token = data && data.session && data.session.access_token;
+    if (error || !token) {
+      throw new Error("Você precisa estar logado para gerenciar sua assinatura.");
+    }
+
+    const res = await fetch("/api/portal", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+      },
+    });
+
+    const payload = await res.json().catch(function () {
+      return {};
+    });
+    if (!res.ok || !payload.url) {
+      throw new Error(payload.error || "Não foi possível abrir o portal de assinatura.");
+    }
+    return payload.url;
+  }
+
   // ---------- CONTATO INSTITUCIONAL ----------
 
   async function submitPlatformContact(data) {
@@ -793,6 +855,8 @@
     markLeadRead,
     deleteLead,
     uploadPageImage,
+    startCheckout,
+    openBillingPortal,
     submitPlatformContact,
   };
 })();
