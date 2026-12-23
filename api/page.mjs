@@ -81,7 +81,7 @@ export async function GET(request) {
     try {
       page = await fetchPublishedPage(slug);
     } catch (err) {
-      console.error("UpDev api/page Supabase fetch error:", err);
+      console.error("VeloLanding api/page Supabase fetch error:", err);
     }
   }
 
@@ -90,13 +90,13 @@ export async function GET(request) {
 
   const businessTitle = businessInfo.businessName || (page && page.name) || "";
   const pageTitle = businessTitle
-    ? `${businessTitle} | UpDev`
-    : "Página não encontrada | UpDev";
-  const ogTitle = businessTitle || "UpDev — Páginas que impulsionam seus planos";
+    ? `${businessTitle} | VeloLanding`
+    : "Página não encontrada | VeloLanding";
+  const ogTitle = businessTitle || "VeloLanding — Páginas que impulsionam seus planos";
   const description = truncateText(
     content.heroSubheadline ||
       businessInfo.description ||
-      "Crie sua landing page profissional de forma simples com a UpDev.",
+      "Crie sua landing page profissional de forma simples com a VeloLanding.",
     160
   );
   const ogImage = resolvePublicImageUrl(
@@ -121,7 +121,7 @@ export async function GET(request) {
   <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="pt_BR" />
-  <meta property="og:site_name" content="UpDev" />
+  <meta property="og:site_name" content="VeloLanding" />
   <meta property="og:title" content="${escapeHtml(ogTitle)}" />
   <meta property="og:description" content="${escapeHtml(description)}" />
   <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />${ogImageTags}

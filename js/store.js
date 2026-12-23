@@ -1,5 +1,5 @@
 /* ==========================================================================
-   UpDev — Camada de Persistência no Supabase (Auth + PostgreSQL + RLS)
+   VeloLanding — Camada de Persistência no Supabase (Auth + PostgreSQL + RLS)
    Gerencia contas, sessões, recuperação de senha, páginas, leads e contatos
    ========================================================================== */
 
@@ -720,7 +720,7 @@
       // Fallback seguro caso o bucket page-images ainda não tenha sido criado no Supabase
       const lower = String(error.message || "").toLowerCase();
       if (lower.includes("bucket not found") || lower.includes("not found")) {
-        console.warn("UpDev Storage: bucket 'page-images' não encontrado; usando fallback local.");
+        console.warn("VeloLanding Storage: bucket 'page-images' não encontrado; usando fallback local.");
         const fallbackUrl = await U.compressImageFile(file, 1080, 0.8);
         return { url: fallbackUrl, storage: "fallback" };
       }
@@ -764,7 +764,7 @@
     }
 
     return {
-      message: "Mensagem registrada com sucesso! Obrigado por entrar em contato com a UpDev.",
+      message: "Mensagem registrada com sucesso! Obrigado por entrar em contato com a VeloLanding.",
     };
   }
 

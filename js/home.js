@@ -100,7 +100,7 @@
 
     function renderHeroDemo() {
       const p = DEMO_PRESETS[activeDemo];
-      document.getElementById("demo-url").textContent = "updev/p/" + p.slug;
+      document.getElementById("demo-url").textContent = "velolanding/p/" + p.slug;
       document.getElementById("demo-input-name").textContent = p.name;
       document.getElementById("demo-input-cta").textContent = p.cta;
       document.getElementById("demo-swatch-1").style.backgroundColor = p.color;

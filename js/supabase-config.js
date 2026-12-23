@@ -1,5 +1,5 @@
 /* ==========================================================================
-   UpDev — Configuração do Cliente Supabase
+   VeloLanding — Configuração do Cliente Supabase
    A chave publishable (sb_publishable_...) é pública por design e protegida
    pelas políticas de Row Level Security (RLS) no PostgreSQL.
    ========================================================================== */
@@ -11,7 +11,7 @@
   const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_5TRt25zWccMNuYfwQmDy8Q_jz4i6wg4";
 
   if (!window.supabase || typeof window.supabase.createClient !== "function") {
-    console.error("UpDev: SDK @supabase/supabase-js não foi carregado.");
+    console.error("VeloLanding: SDK @supabase/supabase-js não foi carregado.");
     return;
   }
 

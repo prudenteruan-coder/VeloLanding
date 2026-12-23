@@ -109,7 +109,7 @@
       size +
       '">' +
       '<span class="devup-logo-text-wrap">' +
-      '<span class="devup-logo-word">UpDev</span>' +
+      '<span class="devup-logo-word">VeloLanding</span>' +
       slogan +
       "</span>" +
       "</span>"

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   UpDev — Visualizador Público de Landing Pages (pagina.html, /p/:slug, /:slug)
+   VeloLanding — Visualizador Público de Landing Pages (pagina.html, /p/:slug, /:slug)
    Suporta /p/slug, /slug, ?slug=..., ?preview=ID e link compartilhável ?p=PAYLOAD
    ========================================================================== */
 
@@ -42,7 +42,7 @@
     }
 
     if (!page) {
-      document.title = "Página não encontrada | UpDev";
+      document.title = "Página não encontrada | VeloLanding";
       root.innerHTML =
         '<div class="public-not-found">' +
         '<div class="public-not-found-card">' +
@@ -54,7 +54,7 @@
         '<div style="margin-top:1.5rem;display:flex;justify-content:center;gap:0.65rem;flex-wrap:wrap">' +
         '<a href="' +
         rootLink("index.html") +
-        '" class="btn btn-primary">Ir para a UpDev</a>' +
+        '" class="btn btn-primary">Ir para a VeloLanding</a>' +
         '<a href="' +
         rootLink("dashboard.html") +
         '" class="btn btn-outline">Acessar meu painel</a>' +
@@ -63,7 +63,7 @@
     }
 
     document.title =
-      ((page.businessInfo && page.businessInfo.businessName) || page.name) + " | UpDev";
+      ((page.businessInfo && page.businessInfo.businessName) || page.name) + " | VeloLanding";
 
     const previewBar = isPreview
       ? '<div style="background:#06143B;color:#FFFFFF;padding:0.6rem 1rem;font-size:0.8rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap">' +
