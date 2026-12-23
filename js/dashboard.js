@@ -421,8 +421,47 @@
       });
     }
 
+    function detectUserCurrency() {
+      try {
+        const tz = (Intl.DateTimeFormat().resolvedOptions().timeZone || "").toLowerCase();
+        const brZones = [
+          "america/sao_paulo",
+          "america/fortaleza",
+          "america/recife",
+          "america/bahia",
+          "america/belem",
+          "america/manaus",
+          "america/cuiaba",
+          "america/campo_grande",
+          "america/porto_velho",
+          "america/boa_vista",
+          "america/rio_branco",
+          "america/maceio",
+          "america/araguaina",
+          "america/santarem",
+          "america/noronha",
+          "america/eirenepe",
+        ];
+        if (tz.startsWith("brazil/") || brZones.includes(tz)) {
+          return "brl";
+        }
+        const langs = navigator.languages && navigator.languages.length
+          ? navigator.languages
+          : [navigator.language || ""];
+        if (langs.some(function (l) { return String(l).toLowerCase().startsWith("pt-br"); })) {
+          return "brl";
+        }
+      } catch {
+        // fallback para BRL
+        return "brl";
+      }
+      return "usd";
+    }
+
     function renderAccountView(mainEl) {
       const isPro = user.plan === "PRO";
+      const currency = detectUserCurrency();
+      const priceLabel = currency === "brl" ? "R$ 49,99/mês" : "US$ 15/mês";
       const pagamentoParam = Utils.getQueryParam("pagamento");
       const paymentBanner =
         pagamentoParam === "sucesso"
@@ -455,8 +494,9 @@
         '<div style="display:flex;gap:0.65rem;flex-wrap:wrap">' +
         (isPro
           ? '<button type="button" id="btn-billing-portal" class="btn btn-outline">Gerenciar assinatura</button>'
-          : '<button type="button" id="btn-upgrade-brl" class="btn btn-primary">Assinar Pro (R$ 49,99/mês)</button>' +
-            '<button type="button" id="btn-upgrade-usd" class="btn btn-outline">Subscribe ($15/mo)</button>') +
+          : '<button type="button" id="btn-upgrade-pro" class="btn btn-primary">Assinar Pro (' +
+            priceLabel +
+            ")</button>") +
         "</div></div>" +
         '<div id="billing-feedback"></div>' +
         "</div>" +
@@ -505,16 +545,10 @@
         }
       }
 
-      const upBrl = document.getElementById("btn-upgrade-brl");
-      if (upBrl) {
-        upBrl.addEventListener("click", function () {
-          handleCheckout("brl", upBrl);
-        });
-      }
-      const upUsd = document.getElementById("btn-upgrade-usd");
-      if (upUsd) {
-        upUsd.addEventListener("click", function () {
-          handleCheckout("usd", upUsd);
+      const upPro = document.getElementById("btn-upgrade-pro");
+      if (upPro) {
+        upPro.addEventListener("click", function () {
+          handleCheckout(currency, upPro);
         });
       }
       const portalBtn = document.getElementById("btn-billing-portal");
