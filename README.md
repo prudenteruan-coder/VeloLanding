@@ -1,4 +1,4 @@
-# VeloLanding — Páginas que impulsionam seus planos
+# VeloLanding — Sites Simples e Profissionais
 
 Plataforma web de criação de landing pages para pequenos negócios, MEIs, prestadores de serviços e empreendedores iniciantes, publicada em [velolanding.com](https://velolanding.com).
 

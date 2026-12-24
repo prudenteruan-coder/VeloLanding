@@ -104,7 +104,7 @@
         ? "assets/velolanding-icon.png"
         : "/assets/velolanding-icon.png";
     const slogan = o.showSlogan
-      ? '<span class="devup-logo-slogan">Páginas que impulsionam seus planos</span>'
+      ? '<span class="devup-logo-slogan">Sites Simples e Profissionais</span>'
       : "";
     return (
       '<span class="devup-logo ' +
