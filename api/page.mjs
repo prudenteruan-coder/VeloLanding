@@ -92,7 +92,7 @@ export async function GET(request) {
   const pageTitle = businessTitle
     ? `${businessTitle} | VeloLanding`
     : "Página não encontrada | VeloLanding";
-  const ogTitle = businessTitle || "VeloLanding — Páginas que impulsionam seus planos";
+  const ogTitle = businessTitle || "VeloLanding — Sites Simples e Profissionais";
   const description = truncateText(
     content.heroSubheadline ||
       businessInfo.description ||

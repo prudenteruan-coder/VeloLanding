@@ -5,9 +5,9 @@
 (function () {
   document.addEventListener("DOMContentLoaded", async function () {
     const { Icons, renderLogo, TEMPLATES, Store, Renderer, Utils } = window.DevUp;
-    const user = await Store.getCurrentUser();
 
-    // Renderizar logotipos
+    // Renderizar logotipos (antes de aguardar a autenticacao, para a logo
+    // aparecer imediatamente e mesmo se a sessao demorar ou falhar)
     document.querySelectorAll("[data-logo]").forEach(function (el) {
       el.innerHTML = renderLogo({
         variant: el.getAttribute("data-variant") || "dark",
@@ -15,6 +15,8 @@
         showSlogan: el.getAttribute("data-slogan") === "true",
       });
     });
+
+    const user = await Store.getCurrentUser();
 
     // Ações do cabeçalho conforme autenticação
     const headerActions = document.getElementById("header-auth-actions");
